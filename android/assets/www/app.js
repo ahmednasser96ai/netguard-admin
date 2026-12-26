@@ -4,9 +4,9 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'أدمن واحد • أي راوتر', langBtn: 'EN',
-      setupTitle: 'إعداد الأدمن الوحيد', loginTitle: 'دخول الأدمن الرئيسي',
-      setupSub: 'أنشئ كلمة مرور رئيسية خاصة بك (لا توجد حسابات أخرى). مشفّرة بـ PBKDF2-SHA256.',
+      brand: 'حارس الشبكة', brandSub: 'قفل التطبيق • شبكتك المحلية', langBtn: 'EN',
+      setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
+      setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
       passPh: 'كلمة المرور (6 أحرف فأكثر)', pass2Ph: 'تأكيد كلمة المرور',
       setupBtn: 'إنشاء ودخول', loginBtn: 'فتح التطبيق',
@@ -17,16 +17,17 @@
       grantLoc: 'اسمح بصلاحية الموقع لإظهار اسم الشبكة (SSID)',
       grantBtn: 'سماح الآن', refresh: 'تحديث',
       gateway: 'عنوان الراوتر', phoneIp: 'IP هاتفك', linkSpd: 'سرعة الربط', signal: 'الإشارة',
-      openAdminNow: 'فتح صفحة إدارة الراوتر الحالي',
+      openAdminNow: 'فتح صفحة تسجيل دخول الراوتر',
+      routerPwHint: 'يتطلب اسم المستخدم وكلمة سر صفحة الراوتر (المكتوبة على ضهر الراوتر، غير باسورد الواي فاي).',
       scanNow: 'فحص الأجهزة المتصلة الآن', scanning: 'جارٍ فحص الشبكة...',
       discovered: 'الأجهزة المكتشفة', noDevices: 'اضغط "فحص الأجهزة" لاكتشاف الأجهزة المتصلة على نفس الراوتر.',
       arpNote: 'ملاحظة: أندرويد 10+ يخفي عناوين MAC للأجهزة الأخرى لحماية الخصوصية، لكن يمكنك تسجيل MAC الجهاز يدوياً واستخدام Wake-on-LAN أو فتح لوحة الراوتر.',
-      honestNote: 'حقيقة تقنية مهمة: بدون روت أو باسورد الراوتر، أي تطبيق أندرويد لا يستطيع فصل أجهزة الآخرين أو قياس جيجابايتهم مباشرة. التحكم الحقيقي يتم من لوحة الراوتر المدمجة بالأسفل أو عبر ربط MikroTik / OpenWrt / خادم NetGuard.',
+      honestNote: 'حقيقة تقنية مهمة: بدون روت أو باسورد الراوتر، أي تطبيق أندرويد لا يستطيع فصل أجهزة الآخرين أو قياس جيجابايتهم مباشرة. التحكم الحقيقي يتم من لوحة الراوتر المدمجة أو عبر ربط MikroTik / OpenWrt / خادم NetGuard.',
       runSpeed: 'فحص السرعة الحقيقي', testing: 'جارٍ القياس...',
       runDiag: 'تشخيص Ping / DNS', dlSpeed: 'التحميل', ping: 'البنج',
       speedHistory: 'سجل فحوصات السرعة',
-      routerCenter: 'مركز التحكم في أي راوتر',
-      routerDesc: 'يفتح التطبيق صفحة الراوتر الأصلية (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) مباشرة داخل التطبيق.',
+      routerCenter: 'مركز التحكم في راوترك',
+      routerDesc: 'يفتح التطبيق صفحة تسجيل دخول الراوتر الأصلية (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) مباشرة داخل التطبيق.',
       customGw: 'عنوان بوابة مخصص', open: 'فتح',
       commonGws: 'عناوين الراوترات الشائعة',
       guideTitle: 'أين تجد الفصل وتحديد السرعة داخل الراوتر؟',
@@ -38,9 +39,10 @@
       ],
       apiTitle: 'ربط مباشر اختياري (MikroTik / OpenWrt)',
       apiUrl: 'عنوان API الراوتر', apiUser: 'اسم المستخدم', apiPass: 'كلمة المرور', testApi: 'اختبار الاتصال',
-      quotaPlan: 'خطة الباقة الشهرية (يدوي)', pkgGb: 'حجم الباقة (GB)', usedGb: 'المستهلك (GB)',
-      savePlan: 'حفظ الخطة', daysLeft: 'متبقي أيام',
-      changePw: 'تغيير كلمة مرور الأدمن', curPw: 'الحالية', newPw: 'الجديدة', savePw: 'تحديث',
+      quotaPlan: 'خطة الباقة الشهرية', pkgGb: 'حجم الباقة (GB)', usedGb: 'المستهلك (GB)',
+      savePlan: 'حفظ الخطة', daysLeft: 'الأيام المتبقية', renewalDay: 'يوم التجديد (1-31)',
+      remainingGb: 'المتبقي', dailyAllow: 'المسموح يومياً', daysShort: 'أيام', perDay: 'GB/يوم',
+      changePw: 'تغيير كلمة مرور التطبيق', curPw: 'الحالية', newPw: 'الجديدة', savePw: 'تحديث',
       exportShare: 'مشاركة تقرير الأجهزة (CSV)', lockApp: 'قفل التطبيق الآن',
       themeToggle: 'تبديل الوضع (داكن/فاتح)',
       hints: { router: 'الراوتر', this_phone: 'هاتفك', camera: 'كاميرا', printer: 'طابعة', pc: 'كمبيوتر', web: 'جهاز شبكة', device: 'جهاز' },
@@ -53,9 +55,9 @@
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'Sole Admin • Any Router', langBtn: 'عربي',
-      setupTitle: 'Sole Admin Setup', loginTitle: 'Admin Sign In',
-      setupSub: 'Create your single master password (no extra accounts). Hashed with PBKDF2-SHA256.',
+      brand: 'NetGuard', brandSub: 'App Lock • Local LAN', langBtn: 'عربي',
+      setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
+      setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). This is separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
       passPh: 'Password (min 6 chars)', pass2Ph: 'Confirm password',
       setupBtn: 'Create & Enter', loginBtn: 'Unlock App',
@@ -66,16 +68,17 @@
       grantLoc: 'Allow Location permission to display the Wi-Fi name (SSID)',
       grantBtn: 'Allow', refresh: 'Refresh',
       gateway: 'Router Gateway', phoneIp: 'Phone IP', linkSpd: 'Link Speed', signal: 'Signal',
-      openAdminNow: 'Open Connected Router Admin',
+      openAdminNow: 'Open Router Login Page',
+      routerPwHint: 'Requires your router admin password (printed on the router sticker, not the Wi-Fi password).',
       scanNow: 'Scan Connected Devices', scanning: 'Scanning LAN...',
       discovered: 'Discovered Devices', noDevices: 'Tap "Scan" to discover live devices on your current router.',
       arpNote: 'Note: Android 10+ restricts neighbor MAC visibility for privacy. You can save a MAC manually for Wake-on-LAN or manage devices inside the Router Admin panel.',
-      honestNote: 'Important: Without root or router admin access, no Android app can silently cut or meter other devices on arbitrary routers. Real blocking & speed caps happen via the built-in Router Admin browser below, or MikroTik / OpenWrt / NetGuard Server API.',
+      honestNote: 'Important: Without root or router admin access, no Android app can silently cut or meter other devices on arbitrary routers. Real blocking & speed caps happen via the built-in Router Admin browser, or MikroTik / OpenWrt / NetGuard Server API.',
       runSpeed: 'Run Real Speed Test', testing: 'Measuring...',
       runDiag: 'Ping / DNS Diagnostics', dlSpeed: 'Download', ping: 'Ping',
       speedHistory: 'Speed Test History',
-      routerCenter: 'Universal Router Control',
-      routerDesc: 'Opens your router’s official admin page (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) right inside the app.',
+      routerCenter: 'Router Control Center',
+      routerDesc: 'Opens your router’s official login page (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) right inside the app.',
       customGw: 'Custom Gateway URL', open: 'Open',
       commonGws: 'Common Router Gateways',
       guideTitle: 'Where to find Block & Speed Limit inside routers',
@@ -88,8 +91,9 @@
       apiTitle: 'Optional Direct API (MikroTik / OpenWrt)',
       apiUrl: 'Router API URL', apiUser: 'Username', apiPass: 'Password', testApi: 'Test Connection',
       quotaPlan: 'Monthly Plan Tracker', pkgGb: 'Plan Size (GB)', usedGb: 'Used (GB)',
-      savePlan: 'Save Plan', daysLeft: 'Days Left',
-      changePw: 'Change Admin Password', curPw: 'Current', newPw: 'New', savePw: 'Update',
+      savePlan: 'Save Plan', daysLeft: 'Days Left', renewalDay: 'Renewal Day (1-31)',
+      remainingGb: 'Remaining', dailyAllow: 'Allowed / day', daysShort: 'days', perDay: 'GB/day',
+      changePw: 'Change App Lock Password', curPw: 'Current', newPw: 'New', savePw: 'Update',
       exportShare: 'Share Devices Report (CSV)', lockApp: 'Lock App Now',
       themeToggle: 'Toggle Theme (Dark/Light)',
       hints: { router: 'Router', this_phone: 'This Phone', camera: 'Camera', printer: 'Printer', pc: 'PC', web: 'Web Device', device: 'Device' },
@@ -103,10 +107,25 @@
     }
   };
 
+  function calcDaysUntilRenewal(renewalDay) {
+    const day = Number(renewalDay);
+    if (!Number.isFinite(day) || day < 1 || day > 31) return null;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    let target = new Date(now.getFullYear(), now.getMonth(), Math.min(day, lastDayThisMonth));
+    if (target <= today) {
+      const lastDayNext = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+      target = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(day, lastDayNext));
+    }
+    return Math.max(0, Math.round((target.getTime() - today.getTime()) / 86400000));
+  }
+
   function defaultData() {
+    const autoDays = calcDaysUntilRenewal(1);
     return {
       lang: 'ar', theme: 'dark',
-      pkgGb: 250, usedGb: 142, daysLeft: 10,
+      pkgGb: 200, usedGb: 0, daysLeft: autoDays !== null ? autoDays : 30, renewalDay: '',
       savedDevices: {}, // ip -> { name, group, mac, speedGoal, quotaGoal, notes }
       lastScan: [],
       speedHistory: [],
@@ -266,7 +285,13 @@
 
   function renderHome() {
     const tr = T();
-    const pct = Math.min(100, Math.round((data.usedGb / Math.max(1, data.pkgGb)) * 100));
+    const pkg = Math.max(1, Number(data.pkgGb || 200));
+    const used = Math.max(0, Number(data.usedGb || 0));
+    const pct = Math.min(100, Math.round((used / pkg) * 100));
+    const remaining = Math.max(0, pkg - used);
+    const autoFromRenewal = data.renewalDay ? calcDaysUntilRenewal(data.renewalDay) : null;
+    const daysLeft = autoFromRenewal !== null ? autoFromRenewal : Math.max(0, Number(data.daysLeft ?? 0));
+    const dailyAllow = daysLeft > 0 ? (remaining / daysLeft) : remaining;
     return `
       <div class="card">
         <div class="row between">
@@ -287,6 +312,7 @@
           <div class="kpi"><div class="muted">${tr.signal}</div><div class="kpi-val ltr">${wifi.rssiDbm ? `${wifi.rssiDbm} dBm` : '—'}</div></div>
         </div>
         <button id="btn-open-gw" class="btn btn-primary btn-full">${tr.openAdminNow} (<span class="ltr">${esc(wifi.gatewayIp)}</span>)</button>
+        <div class="muted" style="text-align:center;">${tr.routerPwHint}</div>
         <button id="btn-go-scan" class="btn btn-ghost btn-full">${tr.scanNow}</button>
       </div>
 
@@ -296,12 +322,18 @@
           <span class="badge ${pct >= 85 ? 'b-err' : pct >= 65 ? 'b-warn' : 'b-ok'} ltr">${pct}%</span>
         </div>
         <div class="progress"><span style="width:${pct}%; background:${pct >= 85 ? 'var(--err)' : pct >= 65 ? 'var(--warn)' : 'var(--primary)'};"></span></div>
-        <div class="muted ltr">${data.usedGb} / ${data.pkgGb} GB • ${data.daysLeft} ${tr.daysLeft}</div>
+        <div class="muted ltr">${used} / ${pkg} GB • ${daysLeft} ${tr.daysShort}</div>
         <div class="grid2">
-          <div><label class="label">${tr.pkgGb}</label><input id="q-pkg" type="number" class="input ltr" value="${data.pkgGb}" /></div>
-          <div><label class="label">${tr.usedGb}</label><input id="q-used" type="number" class="input ltr" value="${data.usedGb}" /></div>
+          <div class="kpi"><div class="muted">${tr.remainingGb}</div><div class="kpi-val ltr">${remaining.toFixed(1)} <small class="muted">GB</small></div></div>
+          <div class="kpi"><div class="muted">${tr.dailyAllow}</div><div class="kpi-val ltr">${dailyAllow.toFixed(1)} <small class="muted">${tr.perDay}</small></div></div>
         </div>
-        <button id="btn-save-q" class="btn btn-ghost btn-sm">${tr.savePlan}</button>
+        <div class="grid2">
+          <div><label class="label">${tr.pkgGb}</label><input id="q-pkg" type="number" min="1" step="1" class="input ltr" value="${pkg}" /></div>
+          <div><label class="label">${tr.usedGb}</label><input id="q-used" type="number" min="0" step="0.1" class="input ltr" value="${used}" /></div>
+          <div><label class="label">${tr.daysLeft}</label><input id="q-days" type="number" min="0" max="31" step="1" class="input ltr" value="${daysLeft}" /></div>
+          <div><label class="label">${tr.renewalDay}</label><input id="q-renew" type="number" min="1" max="31" step="1" placeholder="1–31" class="input ltr" value="${esc(data.renewalDay || '')}" /></div>
+        </div>
+        <button id="btn-save-q" class="btn btn-primary btn-sm">${tr.savePlan}</button>
       </div>
 
       <div class="subtle muted">${tr.honestNote}</div>
@@ -527,10 +559,31 @@
     const gs = document.getElementById('btn-go-scan'); if (gs) gs.addEventListener('click', () => { tab = 'devices'; startScan(); });
     const bs = document.getElementById('btn-scan'); if (bs) bs.addEventListener('click', startScan);
 
+    const qRenew = document.getElementById('q-renew');
+    const qDays = document.getElementById('q-days');
+    if (qRenew && qDays) {
+      qRenew.addEventListener('input', () => {
+        const d = calcDaysUntilRenewal(qRenew.value);
+        if (d !== null) qDays.value = String(d);
+      });
+      qDays.addEventListener('input', () => {
+        qRenew.value = '';
+      });
+    }
     const sq = document.getElementById('btn-save-q');
     if (sq) sq.addEventListener('click', () => {
-      data.pkgGb = Math.max(1, Number(document.getElementById('q-pkg').value || 250));
+      data.pkgGb = Math.max(1, Number(document.getElementById('q-pkg').value || 200));
       data.usedGb = Math.max(0, Number(document.getElementById('q-used').value || 0));
+      const renewRaw = qRenew ? qRenew.value.trim() : '';
+      const renewNum = Number(renewRaw);
+      if (renewRaw && Number.isFinite(renewNum) && renewNum >= 1 && renewNum <= 31) {
+        data.renewalDay = Math.floor(renewNum);
+        const calc = calcDaysUntilRenewal(data.renewalDay);
+        data.daysLeft = calc !== null ? calc : Math.max(0, Number(qDays ? qDays.value : 0));
+      } else {
+        data.renewalDay = '';
+        data.daysLeft = Math.max(0, Math.min(31, Math.floor(Number(qDays ? qDays.value : 0))));
+      }
       save(); render(); toast(tr.saved);
     });
 

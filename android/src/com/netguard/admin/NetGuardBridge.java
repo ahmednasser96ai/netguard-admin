@@ -379,31 +379,51 @@ public class NetGuardBridge {
                         try {
                             boolean isSelf = ip.equals(phoneIp);
                             boolean isGw = ip.equals(gateway);
-                            long t0 = System.currentTimeMillis();
+                            long probeMs = 0;
                             boolean reachable = isSelf;
                             List<Integer> openPorts = new ArrayList<>();
 
                             if (!isSelf) {
-                                try {
-                                    reachable = InetAddress.getByName(ip).isReachable(280);
-                                } catch (Exception ignored) {}
-                                if (!reachable || isGw) {
-                                    for (int p : new int[]{80, 443, 53, 445}) {
-                                        if (tcpOpen(ip, p, 180)) {
+                                if (isGw) {
+                                    for (int p : new int[]{80, 443, 53}) {
+                                        long tp = System.currentTimeMillis();
+                                        if (tcpOpen(ip, p, 300)) {
+                                            if (probeMs == 0) probeMs = Math.max(1, System.currentTimeMillis() - tp);
                                             reachable = true;
                                             openPorts.add(p);
-                                            if (!isGw) break;
                                         }
                                     }
+                                    if (!reachable) {
+                                        long tp = System.currentTimeMillis();
+                                        try { reachable = InetAddress.getByName(ip).isReachable(350); } catch (Exception ignored) {}
+                                        if (reachable) probeMs = Math.max(1, System.currentTimeMillis() - tp);
+                                    }
                                 } else {
-                                    for (int p : probePorts) {
-                                        if (tcpOpen(ip, p, 120)) openPorts.add(p);
+                                    long tp = System.currentTimeMillis();
+                                    try {
+                                        reachable = InetAddress.getByName(ip).isReachable(280);
+                                        if (reachable) probeMs = Math.max(1, System.currentTimeMillis() - tp);
+                                    } catch (Exception ignored) {}
+                                    if (!reachable) {
+                                        for (int p : new int[]{80, 443, 53, 445}) {
+                                            long tPort = System.currentTimeMillis();
+                                            if (tcpOpen(ip, p, 180)) {
+                                                probeMs = Math.max(1, System.currentTimeMillis() - tPort);
+                                                reachable = true;
+                                                openPorts.add(p);
+                                                break;
+                                            }
+                                        }
+                                    } else {
+                                        for (int p : probePorts) {
+                                            if (tcpOpen(ip, p, 120)) openPorts.add(p);
+                                        }
                                     }
                                 }
                             }
 
                             if (reachable || isGw) {
-                                int ms = isSelf ? 0 : (int) Math.max(1, System.currentTimeMillis() - t0);
+                                int ms = isSelf ? 0 : (int) Math.max(0, probeMs);
                                 String hostname = "";
                                 try {
                                     String hn = InetAddress.getByName(ip).getCanonicalHostName();

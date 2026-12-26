@@ -59,7 +59,7 @@ body {
 .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .main {
-  padding: 12px 14px 86px;
+  padding: 12px 14px 104px;
   display: flex; flex-direction: column; gap: 12px;
   max-width: 760px; margin: 0 auto;
 }
