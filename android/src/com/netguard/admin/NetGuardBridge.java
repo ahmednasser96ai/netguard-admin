@@ -616,11 +616,22 @@ public class NetGuardBridge {
     // ------------------------------------------------------------------
     // Pluggable Direct Router Drivers (ZTE H188A / MikroTik / OpenWrt)
     // ------------------------------------------------------------------
+    private String currentGatewayIp() {
+        try {
+            JSONObject wifi = new JSONObject(getWifiInfo());
+            String gw = wifi.optString("gatewayIp", "192.168.1.1").trim();
+            return gw.isEmpty() ? "192.168.1.1" : gw;
+        } catch (Exception e) {
+            return "192.168.1.1";
+        }
+    }
+
     private String currentGatewayKey() {
         try {
             JSONObject wifi = new JSONObject(getWifiInfo());
             String ssid = wifi.optString("ssid", "").trim();
             String gw = wifi.optString("gatewayIp", "192.168.1.1").trim();
+            if (gw.isEmpty()) gw = "192.168.1.1";
             return ssid.isEmpty() ? gw : (gw + "_" + ssid);
         } catch (Exception e) {
             return "192.168.1.1";
@@ -631,10 +642,12 @@ public class NetGuardBridge {
     public String getRouterProfile() {
         try {
             String key = currentGatewayKey();
-            RouterModels.RouterCredentials c = credStore.loadProfile(key);
+            String gwIp = currentGatewayIp();
+            RouterModels.RouterCredentials c = credStore.loadProfile(key, gwIp);
             RouterDriver d = driverManager.get(c.driverId);
             JSONObject o = new JSONObject();
             o.put("gatewayKey", key);
+            o.put("gatewayIp", gwIp);
             o.put("driverId", c.driverId);
             o.put("baseUrl", c.baseUrl);
             o.put("username", c.username);
@@ -655,10 +668,17 @@ public class NetGuardBridge {
         try {
             JSONObject in = new JSONObject(json);
             String key = currentGatewayKey();
-            RouterModels.RouterCredentials cur = credStore.loadProfile(key);
+            String gwIp = currentGatewayIp();
+            RouterModels.RouterCredentials cur = credStore.loadProfile(key, gwIp);
             cur.gatewayKey = key;
             cur.driverId = in.optString("driverId", cur.driverId);
-            cur.baseUrl = in.optString("baseUrl", cur.baseUrl).trim();
+            String rawUrl = in.optString("baseUrl", cur.baseUrl).trim();
+            if (rawUrl.isEmpty() || (rawUrl.contains(key) && !key.equals(gwIp))) {
+                rawUrl = "https://" + gwIp;
+            } else if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
+                rawUrl = "https://" + rawUrl;
+            }
+            cur.baseUrl = rawUrl.replaceAll("/+$", "");
             cur.username = in.optString("username", cur.username).trim();
             cur.trustLocalCert = in.optBoolean("trustLocalCert", true);
             String pw = in.optString("password", "");
@@ -693,7 +713,7 @@ public class NetGuardBridge {
     public void routerSyncDevices(final String callbackName) {
         executor.execute(() -> {
             try {
-                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey(), currentGatewayIp());
                 RouterDriver d = driverManager.get(c.driverId);
                 if (d == null) {
                     emitJs(callbackName, RouterModels.RouterResult.fail("Select a direct router driver first (ZTE H188A / MikroTik / OpenWrt).").toJson().toString());
@@ -717,7 +737,7 @@ public class NetGuardBridge {
                     emitJs(callbackName, RouterModels.RouterResult.fail("Blocked refused: cannot disconnect your own phone!").toJson().toString());
                     return;
                 }
-                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey(), currentGatewayIp());
                 RouterDriver d = driverManager.get(c.driverId);
                 if (d == null || !d.supportsBlock()) {
                     emitJs(callbackName, RouterModels.RouterResult.fail("Active router profile does not support one-tap blocking.").toJson().toString());
@@ -735,7 +755,7 @@ public class NetGuardBridge {
     public void routerSetSpeedLimit(final String mac, final String ip, final double downMbps, final double upMbps, final String callbackName) {
         executor.execute(() -> {
             try {
-                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey(), currentGatewayIp());
                 RouterDriver d = driverManager.get(c.driverId);
                 if (d == null || !d.supportsSpeedLimit()) {
                     emitJs(callbackName, RouterModels.RouterResult.fail("Speed limit requires MikroTik RouterOS or router QoS page.").toJson().toString());
@@ -753,7 +773,7 @@ public class NetGuardBridge {
     public void routerReboot(final String callbackName) {
         executor.execute(() -> {
             try {
-                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey(), currentGatewayIp());
                 RouterDriver d = driverManager.get(c.driverId);
                 if (d == null || !d.supportsReboot()) {
                     emitJs(callbackName, RouterModels.RouterResult.fail("Active router profile does not support direct reboot.").toJson().toString());

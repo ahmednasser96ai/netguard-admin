@@ -4,7 +4,7 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'v1.1 • تحكم مباشر بالراوتر', langBtn: 'EN',
+      brand: 'حارس الشبكة', brandSub: 'v1.1.1 • تحكم مباشر بالراوتر', langBtn: 'EN',
       setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
       setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
@@ -74,7 +74,7 @@
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'v1.1 • Direct Router Control', langBtn: 'عربي',
+      brand: 'NetGuard', brandSub: 'v1.1.1 • Direct Router Control', langBtn: 'عربي',
       setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
       setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). Separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
@@ -205,7 +205,10 @@
       try { wifi = JSON.parse(N.getWifiInfo()); } catch (e) {}
       try {
         profile = JSON.parse(N.getRouterProfile());
-        if (!profile.baseUrl || profile.baseUrl === 'https://') profile.baseUrl = 'https://' + (wifi.gatewayIp || '192.168.1.1');
+        const gwIp = profile.gatewayIp || wifi.gatewayIp || '192.168.1.1';
+        if (!profile.baseUrl || profile.baseUrl === 'https://' || (profile.gatewayKey && profile.gatewayKey !== gwIp && profile.baseUrl.includes(profile.gatewayKey))) {
+          profile.baseUrl = 'https://' + gwIp;
+        }
       } catch (e) {}
     } else {
       wifi = { connected: true, ssid: 'Ahmed_Nasser', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.3', band: '2.4 GHz', linkSpeedMbps: 130, rssiDbm: -39, locationGranted: true };

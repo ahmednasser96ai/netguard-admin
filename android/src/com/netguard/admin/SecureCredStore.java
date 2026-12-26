@@ -94,21 +94,35 @@ public class SecureCredStore {
         }
     }
 
-    public RouterModels.RouterCredentials loadProfile(String gatewayKey) {
+    public RouterModels.RouterCredentials loadProfile(String gatewayKey, String defaultGatewayIp) {
         RouterModels.RouterCredentials out = new RouterModels.RouterCredentials();
-        out.gatewayKey = (gatewayKey == null || gatewayKey.trim().isEmpty()) ? "192.168.1.1" : gatewayKey.trim();
-        out.baseUrl = "https://" + out.gatewayKey;
+        String gwIp = (defaultGatewayIp == null || defaultGatewayIp.trim().isEmpty()) ? "192.168.1.1" : defaultGatewayIp.trim();
+        out.gatewayKey = (gatewayKey == null || gatewayKey.trim().isEmpty()) ? gwIp : gatewayKey.trim();
+        out.baseUrl = "https://" + gwIp;
         String raw = prefs.getString(profileKey(out.gatewayKey), null);
         if (raw == null || raw.isEmpty()) return out;
         try {
             JSONObject obj = new JSONObject(raw);
             out.driverId = obj.optString("driverId", "universal_web");
-            out.baseUrl = obj.optString("baseUrl", out.baseUrl);
+            String savedUrl = obj.optString("baseUrl", out.baseUrl).trim();
+            // Auto-repair profiles saved by v1.1.0 where baseUrl accidentally used gatewayKey (e.g. 192.168.1.1_SSID)
+            if (savedUrl.isEmpty() || savedUrl.contains(out.gatewayKey) && !out.gatewayKey.equals(gwIp)) {
+                out.baseUrl = "https://" + gwIp;
+                obj.put("baseUrl", out.baseUrl);
+                prefs.edit().putString(profileKey(out.gatewayKey), obj.toString()).apply();
+            } else {
+                out.baseUrl = savedUrl;
+            }
             out.username = obj.optString("username", "admin");
             out.password = decrypt(obj.optString("passwordEnc", ""));
             out.trustLocalCert = obj.optBoolean("trustLocalCert", true);
         } catch (Exception ignored) {}
         return out;
+    }
+
+    public RouterModels.RouterCredentials loadProfile(String gatewayKey) {
+        String gw = gatewayKey == null ? "192.168.1.1" : gatewayKey.split("_", 2)[0];
+        return loadProfile(gatewayKey, gw);
     }
 
     public void clearProfile(String gatewayKey) {
