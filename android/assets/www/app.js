@@ -4,7 +4,7 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'قفل التطبيق • شبكتك المحلية', langBtn: 'EN',
+      brand: 'حارس الشبكة', brandSub: 'v1.1 • تحكم مباشر بالراوتر', langBtn: 'EN',
       setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
       setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
@@ -17,28 +17,47 @@
       grantLoc: 'اسمح بصلاحية الموقع لإظهار اسم الشبكة (SSID)',
       grantBtn: 'سماح الآن', refresh: 'تحديث',
       gateway: 'عنوان الراوتر', phoneIp: 'IP هاتفك', linkSpd: 'سرعة الربط', signal: 'الإشارة',
+      directReady: 'الراوتر مربوط — تحكم مباشر فعّال',
+      directNotSet: 'اربط راوترك من تبويب "الراوتر" لتفعيل الفصل بضغطة زر',
+      setupRouterBtn: 'ربط الراوتر المباشر (فصل بضغطة زر)',
       openAdminNow: 'فتح صفحة تسجيل دخول الراوتر',
-      routerPwHint: 'يتطلب اسم المستخدم وكلمة سر صفحة الراوتر (المكتوبة على ضهر الراوتر، غير باسورد الواي فاي).',
-      scanNow: 'فحص الأجهزة المتصلة الآن', scanning: 'جارٍ فحص الشبكة...',
-      discovered: 'الأجهزة المكتشفة', noDevices: 'اضغط "فحص الأجهزة" لاكتشاف الأجهزة المتصلة على نفس الراوتر.',
-      arpNote: 'ملاحظة: أندرويد 10+ يخفي عناوين MAC للأجهزة الأخرى لحماية الخصوصية، لكن يمكنك تسجيل MAC الجهاز يدوياً واستخدام Wake-on-LAN أو فتح لوحة الراوتر.',
-      honestNote: 'حقيقة تقنية مهمة: بدون روت أو باسورد الراوتر، أي تطبيق أندرويد لا يستطيع فصل أجهزة الآخرين أو قياس جيجابايتهم مباشرة. التحكم الحقيقي يتم من لوحة الراوتر المدمجة أو عبر ربط MikroTik / OpenWrt / خادم NetGuard.',
+      routerPwHint: 'لراوترك الحالي (WE ZTE H188A): أدخل يوزر وباسورد ضهر الراوتر مرة واحدة في تبويب "الراوتر" لتفصل الأجهزة بضغطة زر.',
+      syncBtn: 'مزامنة من الراوتر', syncing: 'جارٍ المزامنة...',
+      scanNow: 'فحص محلي (LAN)', scanning: 'جارٍ الفحص...',
+      discovered: 'الأجهزة', noDevices: 'اضغط "مزامنة من الراوتر" لعرض الأجهزة الحقيقية مع الـ MAC وزر الفصل، أو "فحص محلي".',
+      block: 'فصل', unblock: 'تشغيل', blocking: '...', yourPhone: 'هاتفك',
+      blockedBadge: 'محظور', onlineBadge: 'متصل',
+      zTeSpeedNote: 'سوفتوير WE ZTE H188A لا يدعم تحديد السرعة لكل جهاز عبر API؛ الفصل والتشغيل وإعادة التشغيل يعملون مباشرة.',
+      applySpeed: 'تطبيق السرعة على الراوتر',
+      arpNote: 'ملاحظة: الفحص المحلي بدون ربط الراوتر لا يظهر الـ MAC في أندرويد 10+. اربط راوترك من تبويب "الراوتر" لجلب كل الأسماء والـ MAC.',
       runSpeed: 'فحص السرعة الحقيقي', testing: 'جارٍ القياس...',
       runDiag: 'تشخيص Ping / DNS', dlSpeed: 'التحميل', ping: 'البنج',
       speedHistory: 'سجل فحوصات السرعة',
-      routerCenter: 'مركز التحكم في راوترك',
-      routerDesc: 'يفتح التطبيق صفحة تسجيل دخول الراوتر الأصلية (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) مباشرة داخل التطبيق.',
-      customGw: 'عنوان بوابة مخصص', open: 'فتح',
-      commonGws: 'عناوين الراوترات الشائعة',
-      guideTitle: 'أين تجد الفصل وتحديد السرعة داخل الراوتر؟',
+      directTitle: 'ربط الراوتر المباشر (يدعم تغيير الراوتر)',
+      directDesc: 'احفظ بيانات دخول كل راوتر بشكل منفصل ومشفّر بـ Android Keystore. لو غيّرت الراوتر لاحقاً اختر النوع الجديد أو اضغط "اكتشاف تلقائي".',
+      autoDetect: 'اكتشاف نوع الراوتر', detecting: 'جارٍ الاكتشاف...',
+      profileKey: 'ملف الشبكة الحالية',
+      driverLabel: 'نوع الراوتر (Driver)',
+      drivers: {
+        zte_h188a: 'ZTE ZXHN H188A / H168N / H288A (WE)',
+        mikrotik: 'MikroTik RouterOS v7 (REST API)',
+        openwrt: 'OpenWrt (ubus JSON-RPC)',
+        universal_web: 'أي راوتر آخر (متصفح مدمج)'
+      },
+      routerUrl: 'رابط الراوتر', routerUser: 'اسم المستخدم (عادةً admin)', routerPass: 'كلمة سر ضهر الراوتر',
+      routerPassSaved: 'محفوظة ومشفرة (اتركها فارغة للإبقاء عليها)',
+      trustCert: 'الوثوق بشهادة HTTPS المحلية للراوتر (داخل 192.168.x.x فقط)',
+      saveAndSync: 'حفظ ومزامنة الأجهزة', rebootRouter: 'إعادة تشغيل الراوتر', clearProfile: 'مسح البيانات المحفوظة',
+      confirmReboot: 'إعادة تشغيل الراوتر الآن؟ هيفصل النت دقيقة تقريباً.',
+      confirmClear: 'مسح بيانات دخول هذا الراوتر من الهاتف؟',
+      browserFallback: 'متصفح صفحة الراوتر الأصلية (بديل شامل)',
+      open: 'فتح', commonGws: 'عناوين الراوترات الشائعة',
+      guideTitle: 'دليل سريع لأي راوتر آخر',
       guideItems: [
-        'WE / Huawei (DG8045 / HG630): Network → WLAN / Security → MAC Filter أو Parental Control / Bandwidth Control.',
-        'ZTE (ZXHN H168N): Local Network → WLAN → Access Control أو Internet → QoS.',
-        'TP-Link: Security → Access Control / MAC Filtering، و Bandwidth Control لتحديد السرعة.',
-        'Tenda / D-Link: Attached Devices → Block / Speed Limit.'
+        'ZTE H188A / H168N: يدعم الربط المباشر (فصل/تشغيل + جلب الأجهزة + إعادة تشغيل).',
+        'MikroTik RouterOS v7: يدعم الأجهزة + الفصل + تحديد السرعة + إعادة التشغيل.',
+        'WE Huawei / TP-Link / Tenda: افتح صفحتها من المتصفح المدمج بالأسفل.'
       ],
-      apiTitle: 'ربط مباشر اختياري (MikroTik / OpenWrt)',
-      apiUrl: 'عنوان API الراوتر', apiUser: 'اسم المستخدم', apiPass: 'كلمة المرور', testApi: 'اختبار الاتصال',
       quotaPlan: 'خطة الباقة الشهرية', pkgGb: 'حجم الباقة (GB)', usedGb: 'المستهلك (GB)',
       savePlan: 'حفظ الخطة', daysLeft: 'الأيام المتبقية', renewalDay: 'يوم التجديد (1-31)',
       remainingGb: 'المتبقي', dailyAllow: 'المسموح يومياً', daysShort: 'أيام', perDay: 'GB/يوم',
@@ -46,18 +65,18 @@
       exportShare: 'مشاركة تقرير الأجهزة (CSV)', lockApp: 'قفل التطبيق الآن',
       themeToggle: 'تبديل الوضع (داكن/فاتح)',
       hints: { router: 'الراوتر', this_phone: 'هاتفك', camera: 'كاميرا', printer: 'طابعة', pc: 'كمبيوتر', web: 'جهاز شبكة', device: 'جهاز' },
-      editDev: 'تفاصيل الجهاز', customName: 'الاسم المخصص', group: 'المجموعة', macAddr: 'عنوان MAC (لـ WoL)',
-      speedGoal: 'الحد المخطط (Mbps)', quotaGoal: 'السعة المخططة (GB)', notes: 'ملاحظات',
-      save: 'حفظ', close: 'إغلاق', wol: 'تشغيل عن بُعد (WoL)', copyIp: 'نسخ IP',
+      editDev: 'تفاصيل الجهاز', customName: 'الاسم المخصص', group: 'المجموعة', macAddr: 'عنوان MAC',
+      speedGoal: 'حد التحميل (Mbps)', ulGoal: 'حد الرفع (Mbps)', quotaGoal: 'السعة المخططة (GB)', notes: 'ملاحظات',
+      save: 'حفظ', close: 'إغلاق', wol: 'تشغيل عن بُعد (WoL)', copyIp: 'نسخ IP', copyMac: 'نسخ MAC',
       groups: { admin: 'الأدمن', family: 'العائلة', kids: 'الأطفال', guest: 'الضيوف', iot: 'أجهزة ذكية' },
       saved: 'تم الحفظ.', copied: 'تم النسخ.', wolSent: 'تم إرسال حزمة Wake-on-LAN.',
       wolErr: 'أدخل عنوان MAC صحيح أولاً (AA:BB:CC:DD:EE:FF).',
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'App Lock • Local LAN', langBtn: 'عربي',
+      brand: 'NetGuard', brandSub: 'v1.1 • Direct Router Control', langBtn: 'عربي',
       setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
-      setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). This is separate from your router password.',
+      setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). Separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
       passPh: 'Password (min 6 chars)', pass2Ph: 'Confirm password',
       setupBtn: 'Create & Enter', loginBtn: 'Unlock App',
@@ -68,28 +87,47 @@
       grantLoc: 'Allow Location permission to display the Wi-Fi name (SSID)',
       grantBtn: 'Allow', refresh: 'Refresh',
       gateway: 'Router Gateway', phoneIp: 'Phone IP', linkSpd: 'Link Speed', signal: 'Signal',
+      directReady: 'Router linked — one-tap control active',
+      directNotSet: 'Link your router in the "Router" tab for one-tap blocking',
+      setupRouterBtn: 'Link Router Directly (One-Tap Block)',
       openAdminNow: 'Open Router Login Page',
-      routerPwHint: 'Requires your router admin password (printed on the router sticker, not the Wi-Fi password).',
-      scanNow: 'Scan Connected Devices', scanning: 'Scanning LAN...',
-      discovered: 'Discovered Devices', noDevices: 'Tap "Scan" to discover live devices on your current router.',
-      arpNote: 'Note: Android 10+ restricts neighbor MAC visibility for privacy. You can save a MAC manually for Wake-on-LAN or manage devices inside the Router Admin panel.',
-      honestNote: 'Important: Without root or router admin access, no Android app can silently cut or meter other devices on arbitrary routers. Real blocking & speed caps happen via the built-in Router Admin browser, or MikroTik / OpenWrt / NetGuard Server API.',
+      routerPwHint: 'For your ZTE H188A (WE): enter the router sticker login once in the "Router" tab to block/unblock directly.',
+      syncBtn: 'Sync from Router', syncing: 'Syncing...',
+      scanNow: 'Local Scan (LAN)', scanning: 'Scanning...',
+      discovered: 'Devices', noDevices: 'Tap "Sync from Router" for real hostnames, MACs & Block buttons, or "Local Scan".',
+      block: 'Block', unblock: 'Unblock', blocking: '...', yourPhone: 'Your Phone',
+      blockedBadge: 'Blocked', onlineBadge: 'Online',
+      zTeSpeedNote: 'Stock WE ZTE H188A firmware does not expose a per-device bandwidth API; Block/Unblock and Reboot work directly.',
+      applySpeed: 'Apply Speed Limit on Router',
+      arpNote: 'Note: Local scan without router login cannot see MACs on Android 10+. Link your router in the "Router" tab for full MACs & names.',
       runSpeed: 'Run Real Speed Test', testing: 'Measuring...',
       runDiag: 'Ping / DNS Diagnostics', dlSpeed: 'Download', ping: 'Ping',
       speedHistory: 'Speed Test History',
-      routerCenter: 'Router Control Center',
-      routerDesc: 'Opens your router’s official login page (WE / Huawei / ZTE / TP-Link / D-Link / Tenda / MikroTik) right inside the app.',
-      customGw: 'Custom Gateway URL', open: 'Open',
-      commonGws: 'Common Router Gateways',
-      guideTitle: 'Where to find Block & Speed Limit inside routers',
+      directTitle: 'Direct Router Link (Multi-Router Ready)',
+      directDesc: 'Each router profile is saved separately and encrypted with Android Keystore. If you change routers later, pick a new driver or tap Auto-Detect.',
+      autoDetect: 'Auto-Detect Router', detecting: 'Detecting...',
+      profileKey: 'Current network profile',
+      driverLabel: 'Router Driver',
+      drivers: {
+        zte_h188a: 'ZTE ZXHN H188A / H168N / H288A (WE)',
+        mikrotik: 'MikroTik RouterOS v7 (REST API)',
+        openwrt: 'OpenWrt (ubus JSON-RPC)',
+        universal_web: 'Any Other Router (Embedded Browser)'
+      },
+      routerUrl: 'Router URL', routerUser: 'Username (usually admin)', routerPass: 'Router Admin Password',
+      routerPassSaved: 'Saved & encrypted (leave blank to keep)',
+      trustCert: 'Trust router local HTTPS cert (private 192.168.x.x LAN only)',
+      saveAndSync: 'Save & Sync Devices', rebootRouter: 'Reboot Router', clearProfile: 'Clear Saved Profile',
+      confirmReboot: 'Reboot router now? Internet will drop for ~1–2 minutes.',
+      confirmClear: 'Clear saved credentials for this router?',
+      browserFallback: 'Universal Router Login Browser (Fallback)',
+      open: 'Open', commonGws: 'Common Router Gateways',
+      guideTitle: 'Quick Guide for Other Routers',
       guideItems: [
-        'WE / Huawei (DG8045 / HG630): Network → WLAN / Security → MAC Filter or Bandwidth Control.',
-        'ZTE (ZXHN H168N): Local Network → WLAN → Access Control or Internet → QoS.',
-        'TP-Link: Security → Access Control / MAC Filtering, and Bandwidth Control.',
-        'Tenda / D-Link: Attached Devices → Block / Speed Limit.'
+        'ZTE H188A / H168N: Direct sync, one-tap Block/Unblock & Reboot.',
+        'MikroTik RouterOS v7: Direct sync, Block/Unblock, Speed Limit & Reboot.',
+        'WE Huawei / TP-Link / Tenda: Use the embedded browser below.'
       ],
-      apiTitle: 'Optional Direct API (MikroTik / OpenWrt)',
-      apiUrl: 'Router API URL', apiUser: 'Username', apiPass: 'Password', testApi: 'Test Connection',
       quotaPlan: 'Monthly Plan Tracker', pkgGb: 'Plan Size (GB)', usedGb: 'Used (GB)',
       savePlan: 'Save Plan', daysLeft: 'Days Left', renewalDay: 'Renewal Day (1-31)',
       remainingGb: 'Remaining', dailyAllow: 'Allowed / day', daysShort: 'days', perDay: 'GB/day',
@@ -97,9 +135,9 @@
       exportShare: 'Share Devices Report (CSV)', lockApp: 'Lock App Now',
       themeToggle: 'Toggle Theme (Dark/Light)',
       hints: { router: 'Router', this_phone: 'This Phone', camera: 'Camera', printer: 'Printer', pc: 'PC', web: 'Web Device', device: 'Device' },
-      editDev: 'Device Details', customName: 'Custom Name', group: 'Group', macAddr: 'MAC (for WoL)',
-      speedGoal: 'Planned Cap (Mbps)', quotaGoal: 'Planned Quota (GB)', notes: 'Notes',
-      save: 'Save', close: 'Close', wol: 'Wake-on-LAN', copyIp: 'Copy IP',
+      editDev: 'Device Details', customName: 'Custom Name', group: 'Group', macAddr: 'MAC Address',
+      speedGoal: 'Download Limit (Mbps)', ulGoal: 'Upload Limit (Mbps)', quotaGoal: 'Planned Quota (GB)', notes: 'Notes',
+      save: 'Save', close: 'Close', wol: 'Wake-on-LAN', copyIp: 'Copy IP', copyMac: 'Copy MAC',
       groups: { admin: 'Admin', family: 'Family', kids: 'Kids', guest: 'Guest', iot: 'IoT' },
       saved: 'Saved.', copied: 'Copied.', wolSent: 'Wake-on-LAN magic packet sent.',
       wolErr: 'Enter a valid MAC first (AA:BB:CC:DD:EE:FF).',
@@ -126,10 +164,10 @@
     return {
       lang: 'ar', theme: 'dark',
       pkgGb: 200, usedGb: 0, daysLeft: autoDays !== null ? autoDays : 30, renewalDay: '',
-      savedDevices: {}, // ip -> { name, group, mac, speedGoal, quotaGoal, notes }
+      savedDevices: {}, // key (mac or ip) -> { name, group, mac, speedGoal, ulGoal, quotaGoal, notes }
       lastScan: [],
-      speedHistory: [],
-      apiMode: 'mikrotik', apiUrl: 'http://192.168.88.1', apiUser: 'admin'
+      routerDevices: [],
+      speedHistory: []
     };
   }
 
@@ -153,26 +191,24 @@
   syncDir();
 
   let unlocked = false;
-  let auth = { configured: false, lockSecondsLeft: 0 };
-  if (N) { try { auth = JSON.parse(N.getAuthStatus()); } catch (e) {} }
-  else { auth = { configured: !!localStorage.getItem('ng_apk_pw'), lockSecondsLeft: 0 }; }
-
+  let auth = N ? JSON.parse(N.getAuthStatus()) : { configured: !!localStorage.getItem('ng_apk_pw'), lockSecondsLeft: 0 };
   let tab = 'home';
-  let wifi = { connected: false, ssid: '', gatewayIp: '192.168.1.1', phoneIp: '', band: '', linkSpeedMbps: 0, rssiDbm: 0, dns: [], locationGranted: true };
-  let scanning = false;
-  let scanProgress = 0;
-  let scanFound = 0;
-  let arpVisible = true;
-  let diag = null;
-  let testingSpeed = false;
-  let selectedIp = null;
-  let apiResult = '';
+  let wifi = { connected: false, ssid: '', gatewayIp: '192.168.1.1', phoneIp: '', band: '', linkSpeedMbps: 0, rssiDbm: 0, locationGranted: true };
+  let profile = { gatewayKey: '192.168.1.1', driverId: 'zte_h188a', baseUrl: 'https://192.168.1.1', username: 'admin', hasPassword: false, trustLocalCert: true, supportsBlock: true, supportsSpeedLimit: false, supportsReboot: true };
+  let scanning = false, scanProgress = 0, scanFound = 0, arpVisible = true;
+  let syncingRouter = false, detecting = false, routerStatusMsg = '', routerStatusOk = true;
+  let busyMac = '';
+  let diag = null, testingSpeed = false, selectedKey = null;
 
   function refreshWifi() {
     if (N) {
       try { wifi = JSON.parse(N.getWifiInfo()); } catch (e) {}
+      try {
+        profile = JSON.parse(N.getRouterProfile());
+        if (!profile.baseUrl || profile.baseUrl === 'https://') profile.baseUrl = 'https://' + (wifi.gatewayIp || '192.168.1.1');
+      } catch (e) {}
     } else {
-      wifi = { connected: true, ssid: 'Demo_WiFi', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.10', band: '5 GHz', linkSpeedMbps: 433, rssiDbm: -48, dns: ['1.1.1.1'], locationGranted: true };
+      wifi = { connected: true, ssid: 'Ahmed_Nasser', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.3', band: '2.4 GHz', linkSpeedMbps: 130, rssiDbm: -39, locationGranted: true };
     }
   }
   refreshWifi();
@@ -183,14 +219,53 @@
     el.className = 'toast';
     el.textContent = msg;
     root.appendChild(el);
-    setTimeout(() => el.remove(), 3000);
+    setTimeout(() => el.remove(), 3400);
   }
 
   window.__onPermissionResult = () => { refreshWifi(); render(); };
   window.__handleBack = () => {
-    if (selectedIp) { selectedIp = null; render(); return true; }
+    if (selectedKey) { selectedKey = null; render(); return true; }
     if (tab !== 'home') { tab = 'home'; render(); return true; }
     return false;
+  };
+  window.__onDetectResult = (res) => {
+    detecting = false;
+    routerStatusOk = !!res.ok;
+    routerStatusMsg = res.message || '';
+    if (res.driverId && res.driverId !== 'universal_web') {
+      profile.driverId = res.driverId;
+      profile.baseUrl = (res.driverId === 'openwrt' ? 'http://' : 'https://') + (wifi.gatewayIp || '192.168.1.1');
+    }
+    toast(res.message || (res.ok ? 'Detected' : 'Not detected'));
+    render();
+  };
+  window.__onRouterSync = (res) => {
+    syncingRouter = false;
+    routerStatusOk = !!res.ok;
+    routerStatusMsg = res.message || '';
+    if (res.ok) {
+      data.routerDevices = res.devices || [];
+      save();
+      toast(res.message || 'Synced!');
+    } else {
+      toast(res.message || 'Sync failed');
+    }
+    render();
+  };
+  window.__onBlockResult = (res) => {
+    busyMac = '';
+    toast(res.message || (res.ok ? 'Done' : 'Failed'));
+    if (res.ok && N) {
+      syncingRouter = true;
+      N.routerSyncDevices('__onRouterSync');
+    }
+    render();
+  };
+  window.__onSpeedLimitResult = (res) => {
+    toast(res.message || (res.ok ? 'Applied' : 'Failed'));
+  };
+  window.__onRebootResult = (res) => {
+    toast(res.message || (res.ok ? 'Rebooting...' : 'Failed'));
   };
   window.__onScanUpdate = (res) => {
     if (!res.done) {
@@ -200,8 +275,7 @@
       if (pEl) pEl.style.width = scanProgress + '%';
       if (tEl) tEl.textContent = `${scanProgress}% • ${scanFound}`;
     } else {
-      scanning = false; scanProgress = 100;
-      arpVisible = res.arpVisible !== false;
+      scanning = false; scanProgress = 100; arpVisible = res.arpVisible !== false;
       data.lastScan = res.devices || [];
       save(); render();
     }
@@ -211,31 +285,29 @@
     testingSpeed = false;
     if (res.ok) {
       const now = new Date();
-      data.speedHistory.unshift({
-        time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
-        down: res.downMbps, ping: res.pingMs
-      });
+      data.speedHistory.unshift({ time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`, down: res.downMbps, ping: res.pingMs });
       data.speedHistory = data.speedHistory.slice(0, 12);
-      save();
-      toast(`${res.downMbps} Mbps • ${res.pingMs} ms`);
+      save(); toast(`${res.downMbps} Mbps • ${res.pingMs} ms`);
     } else {
       toast(T().speedFail);
     }
     render();
   };
-  window.__onApiResult = (res) => {
-    apiResult = res.ok ? `OK (HTTP ${res.code})` : `Failed (${res.error || res.code || 'err'})`;
-    render();
-  };
+
+  function syncFromRouter() {
+    if (syncingRouter) return;
+    syncingRouter = true; render();
+    if (N) N.routerSyncDevices('__onRouterSync');
+    else setTimeout(() => window.__onRouterSync({ ok: true, message: 'Demo sync (2 devices)', devices: [
+      { name: 'Admin-Phone', ip: '192.168.1.3', mac: 'A4:83:E7:00:00:03', band: '2.4 GHz', blocked: false, active: true },
+      { name: 'LivingRoom-TV', ip: '192.168.1.2', mac: 'BC:14:85:00:00:02', band: 'LAN', blocked: false, active: true }
+    ] }), 500);
+  }
 
   function startScan() {
     if (scanning) return;
     scanning = true; scanProgress = 5; scanFound = 0; render();
     if (N) N.scanLan('__onScanUpdate');
-    else setTimeout(() => window.__onScanUpdate({ done: true, arpVisible: true, devices: [
-      { ip: '192.168.1.1', mac: 'BC:14:85:00:00:01', hostname: 'router.lan', latencyMs: 3, hint: 'router', isGateway: true },
-      { ip: '192.168.1.10', mac: '', hostname: 'this-phone', latencyMs: 0, hint: 'this_phone', isSelf: true }
-    ] }), 600);
   }
 
   function drawSpeedChart() {
@@ -292,6 +364,8 @@
     const autoFromRenewal = data.renewalDay ? calcDaysUntilRenewal(data.renewalDay) : null;
     const daysLeft = autoFromRenewal !== null ? autoFromRenewal : Math.max(0, Number(data.daysLeft ?? 0));
     const dailyAllow = daysLeft > 0 ? (remaining / daysLeft) : remaining;
+    const linked = profile.hasPassword && profile.driverId !== 'universal_web';
+
     return `
       <div class="card">
         <div class="row between">
@@ -302,6 +376,7 @@
           <button id="btn-ref-wifi" class="btn btn-ghost btn-sm">${tr.refresh}</button>
         </div>
         <div style="font-size:18px; font-weight:800;" class="ltr">${esc(wifi.ssid || (wifi.connected ? 'Wi-Fi' : '—'))}</div>
+        <div class="badge ${linked ? 'b-ok' : 'b-warn'}" style="width:fit-content;">${linked ? `${tr.directReady} (${esc(profile.driverId)})` : tr.directNotSet}</div>
         ${!wifi.locationGranted && wifi.connected ? `
           <div class="subtle row between"><span class="muted">${tr.grantLoc}</span><button id="btn-grant" class="btn btn-primary btn-sm">${tr.grantBtn}</button></div>
         ` : ''}
@@ -311,9 +386,10 @@
           <div class="kpi"><div class="muted">${tr.linkSpd}</div><div class="kpi-val ltr">${wifi.linkSpeedMbps || 0} <small class="muted">Mbps</small></div></div>
           <div class="kpi"><div class="muted">${tr.signal}</div><div class="kpi-val ltr">${wifi.rssiDbm ? `${wifi.rssiDbm} dBm` : '—'}</div></div>
         </div>
-        <button id="btn-open-gw" class="btn btn-primary btn-full">${tr.openAdminNow} (<span class="ltr">${esc(wifi.gatewayIp)}</span>)</button>
-        <div class="muted" style="text-align:center;">${tr.routerPwHint}</div>
-        <button id="btn-go-scan" class="btn btn-ghost btn-full">${tr.scanNow}</button>
+        ${linked
+          ? `<button id="btn-go-devices-sync" class="btn btn-primary btn-full">${tr.syncBtn}</button>`
+          : `<button id="btn-go-router-setup" class="btn btn-primary btn-full">${tr.setupRouterBtn}</button>`}
+        <button id="btn-open-gw" class="btn btn-ghost btn-full">${tr.openAdminNow} (<span class="ltr">${esc(wifi.gatewayIp)}</span>)</button>
       </div>
 
       <div class="card">
@@ -335,42 +411,62 @@
         </div>
         <button id="btn-save-q" class="btn btn-primary btn-sm">${tr.savePlan}</button>
       </div>
-
-      <div class="subtle muted">${tr.honestNote}</div>
     `;
   }
 
   function renderDevices() {
     const tr = T();
-    const list = data.lastScan || [];
+    const linked = profile.hasPassword && profile.driverId !== 'universal_web';
+    const routerList = data.routerDevices || [];
+    const scanList = data.lastScan || [];
+    const list = routerList.length ? routerList : scanList.map(d => ({
+      name: d.hostname || (d.isGateway ? tr.hints.router : d.isSelf ? tr.hints.this_phone : `${tr.hints[d.hint] || tr.hints.device} (${d.ip.split('.').pop()})`),
+      ip: d.ip, mac: d.mac || '', band: d.isGateway ? 'Gateway' : 'LAN',
+      blocked: false, active: true, latencyMs: d.latencyMs, source: 'lan_scan', isSelf: !!d.isSelf, isGateway: !!d.isGateway
+    }));
+
     return `
       <div class="card">
         <div class="row between">
           <h2 class="card-title">${tr.discovered} (${list.length})</h2>
-          <button id="btn-scan" class="btn btn-primary btn-sm" ${scanning ? 'disabled' : ''}>${scanning ? tr.scanning : tr.scanNow}</button>
+          <div class="row">
+            ${linked ? `<button id="btn-sync-router" class="btn btn-primary btn-sm" ${syncingRouter ? 'disabled' : ''}>${syncingRouter ? tr.syncing : tr.syncBtn}</button>` : ''}
+            <button id="btn-scan" class="btn ${linked ? 'btn-ghost' : 'btn-primary'} btn-sm" ${scanning ? 'disabled' : ''}>${scanning ? tr.scanning : tr.scanNow}</button>
+          </div>
         </div>
-        ${scanning ? `
-          <div class="progress"><span id="scan-prog-bar" style="width:${scanProgress}%;"></span></div>
-          <div id="scan-prog-txt" class="muted ltr">${scanProgress}% • ${scanFound}</div>
-        ` : ''}
-        ${!list.length && !scanning ? `<div class="subtle muted">${tr.noDevices}</div>` : ''}
+        ${!linked ? `<div class="subtle muted">${tr.routerPwHint}</div>` : ''}
+        ${linked && profile.driverId === 'zte_h188a' ? `<div class="subtle muted">${tr.zTeSpeedNote}</div>` : ''}
+        ${routerStatusMsg ? `<div class="badge ${routerStatusOk ? 'b-ok' : 'b-err'}" style="white-space:normal;">${esc(routerStatusMsg)}</div>` : ''}
+        ${scanning ? `<div class="progress"><span id="scan-prog-bar" style="width:${scanProgress}%;"></span></div><div id="scan-prog-txt" class="muted ltr">${scanProgress}% • ${scanFound}</div>` : ''}
+        ${!list.length && !scanning && !syncingRouter ? `<div class="subtle muted">${tr.noDevices}</div>` : ''}
+
         ${list.map(d => {
-          const saved = data.savedDevices[d.ip] || {};
-          const displayName = saved.name || d.hostname || (d.isGateway ? tr.hints.router : d.isSelf ? tr.hints.this_phone : `${tr.hints[d.hint] || tr.hints.device} (${d.ip.split('.').pop()})`);
+          const key = d.mac || d.ip;
+          const saved = data.savedDevices[key] || data.savedDevices[d.ip] || {};
+          const displayName = saved.name || d.name || d.ip;
+          const mac = saved.mac || d.mac || '';
+          const isSelf = !!d.isSelf || (!!wifi.phoneIp && d.ip === wifi.phoneIp);
+          const isGw = !!d.isGateway || (!!wifi.gatewayIp && d.ip === wifi.gatewayIp);
+          const canBlock = profile.supportsBlock && linked && !!mac && !isSelf && !isGw;
           return `
-            <div class="dev-item" data-ip="${esc(d.ip)}">
-              <div style="min-width:0;">
-                <div style="font-weight:700;">${esc(displayName)}</div>
-                <div class="muted ltr mono">${esc(d.ip)}${(saved.mac || d.mac) ? ` • ${esc(saved.mac || d.mac)}` : ''}</div>
+            <div class="dev-item" data-key="${esc(key)}" style="cursor:pointer;">
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:700;" class="row">
+                  <span>${esc(displayName)}</span>
+                  ${isSelf ? `<span class="badge b-ok">${tr.yourPhone}</span>` : ''}
+                  ${d.blocked ? `<span class="badge b-err">${tr.blockedBadge}</span>` : ''}
+                </div>
+                <div class="muted ltr mono">${esc(d.ip || '—')}${mac ? ` • ${esc(mac)}` : ''} • ${esc(d.band || '')}</div>
               </div>
-              <div style="text-align:end;">
-                <span class="badge ${d.isGateway ? 'b-info' : d.isSelf ? 'b-ok' : 'b-muted'}">${esc(tr.hints[d.hint] || d.hint)}</span>
-                <div class="muted ltr" style="margin-top:2px;">${d.latencyMs > 0 ? `${d.latencyMs} ms` : ''}</div>
-              </div>
+              ${canBlock ? `
+                <button class="btn btn-sm ${d.blocked ? 'btn-primary' : 'btn-danger'}" data-toggle-block="${esc(mac)}" data-ip="${esc(d.ip || '')}" data-name="${esc(displayName)}" data-blocked="${d.blocked ? '1' : '0'}" ${busyMac === mac ? 'disabled' : ''}>
+                  ${busyMac === mac ? tr.blocking : (d.blocked ? tr.unblock : tr.block)}
+                </button>
+              ` : `<span class="badge b-muted ltr">${d.latencyMs > 0 ? `${d.latencyMs} ms` : esc(d.band || '')}</span>`}
             </div>
           `;
         }).join('')}
-        ${!arpVisible && list.length ? `<div class="subtle muted">${tr.arpNote}</div>` : ''}
+        ${!routerList.length && scanList.length && !arpVisible ? `<div class="subtle muted">${tr.arpNote}</div>` : ''}
       </div>
     `;
   }
@@ -391,11 +487,7 @@
           <button id="btn-speed" class="btn btn-primary" style="flex:1;" ${testingSpeed ? 'disabled' : ''}>${testingSpeed ? tr.testing : tr.runSpeed}</button>
           <button id="btn-diag" class="btn btn-ghost">${tr.runDiag}</button>
         </div>
-        ${diag ? `
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            ${diag.map(x => `<div class="subtle row between"><strong class="ltr mono">${esc(x.target)} <small class="muted">(${esc(x.role)})</small></strong><span class="badge ${x.reachable ? 'b-ok' : 'b-err'} ltr">${x.reachable ? `${x.latencyMs} ms` : 'OFF'}</span></div>`).join('')}
-          </div>
-        ` : ''}
+        ${diag ? `<div style="display:flex; flex-direction:column; gap:6px;">${diag.map(x => `<div class="subtle row between"><strong class="ltr mono">${esc(x.target)} <small class="muted">(${esc(x.role)})</small></strong><span class="badge ${x.reachable ? 'b-ok' : 'b-err'} ltr">${x.reachable ? `${x.latencyMs} ms` : 'OFF'}</span></div>`).join('')}</div>` : ''}
       </div>
       <div class="card">
         <h2 class="card-title">${tr.speedHistory}</h2>
@@ -410,37 +502,50 @@
     const gws = ['192.168.1.1', '192.168.0.1', '192.168.100.1', '192.168.8.1', '192.168.88.1'];
     return `
       <div class="card">
-        <h2 class="card-title">${tr.routerCenter}</h2>
-        <div class="muted">${tr.routerDesc}</div>
-        <button id="btn-open-detected" class="btn btn-primary btn-full">${tr.openAdminNow} (<span class="ltr">${esc(wifi.gatewayIp)}</span>)</button>
+        <div class="row between">
+          <h2 class="card-title">${tr.directTitle}</h2>
+          <button id="btn-detect" class="btn btn-ghost btn-sm" ${detecting ? 'disabled' : ''}>${detecting ? tr.detecting : tr.autoDetect}</button>
+        </div>
+        <div class="muted">${tr.directDesc}</div>
+        <div class="subtle muted">${tr.profileKey}: <strong class="ltr mono">${esc(profile.gatewayKey)}</strong></div>
+        ${routerStatusMsg ? `<div class="badge ${routerStatusOk ? 'b-ok' : 'b-err'}" style="white-space:normal;">${esc(routerStatusMsg)}</div>` : ''}
+
+        <div>
+          <label class="label">${tr.driverLabel}</label>
+          <select id="rp-driver" class="input">
+            ${Object.entries(tr.drivers).map(([id, lbl]) => `<option value="${id}" ${profile.driverId === id ? 'selected' : ''}>${lbl}</option>`).join('')}
+          </select>
+        </div>
+        <div><label class="label">${tr.routerUrl}</label><input id="rp-url" class="input ltr mono" value="${esc(profile.baseUrl)}" /></div>
+        <div class="grid2">
+          <div><label class="label">${tr.routerUser}</label><input id="rp-user" class="input ltr" value="${esc(profile.username)}" /></div>
+          <div><label class="label">${tr.routerPass}</label><input id="rp-pass" type="password" class="input" placeholder="${profile.hasPassword ? tr.routerPassSaved : '••••••••'}" /></div>
+        </div>
+        <label class="row muted" style="font-size:12px;">
+          <input id="rp-trust" type="checkbox" ${profile.trustLocalCert ? 'checked' : ''} />
+          <span>${tr.trustCert}</span>
+        </label>
         <div class="row">
-          <input id="custom-gw" class="input ltr mono" style="flex:1;" value="http://${esc(wifi.gatewayIp)}" />
+          <button id="btn-save-sync" class="btn btn-primary" style="flex:1;" ${syncingRouter ? 'disabled' : ''}>${syncingRouter ? tr.syncing : tr.saveAndSync}</button>
+          ${profile.supportsReboot && profile.hasPassword ? `<button id="btn-reboot-direct" class="btn btn-danger btn-sm">${tr.rebootRouter}</button>` : ''}
+        </div>
+        ${profile.hasPassword ? `<button id="btn-clear-prof" class="btn btn-ghost btn-sm">${tr.clearProfile}</button>` : ''}
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">${tr.browserFallback}</h2>
+        <button id="btn-open-detected" class="btn btn-ghost btn-full">${tr.openAdminNow} (<span class="ltr">${esc(wifi.gatewayIp)}</span>)</button>
+        <div class="row">
+          <input id="custom-gw" class="input ltr mono" style="flex:1;" value="https://${esc(wifi.gatewayIp)}" />
           <button id="btn-open-custom" class="btn btn-ghost">${tr.open}</button>
         </div>
         <div class="muted">${tr.commonGws}:</div>
-        <div class="row">
-          ${gws.map(ip => `<button class="btn btn-ghost btn-sm ltr mono" data-open-ip="${ip}">${ip}</button>`).join('')}
-        </div>
+        <div class="row">${gws.map(ip => `<button class="btn btn-ghost btn-sm ltr mono" data-open-ip="${ip}">${ip}</button>`).join('')}</div>
       </div>
 
       <div class="card">
         <h2 class="card-title">${tr.guideTitle}</h2>
         ${tr.guideItems.map(i => `<div class="subtle muted">${esc(i)}</div>`).join('')}
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">${tr.apiTitle}</h2>
-        <select id="api-mode" class="input">
-          <option value="mikrotik" ${data.apiMode === 'mikrotik' ? 'selected' : ''}>MikroTik RouterOS v7 REST</option>
-          <option value="openwrt" ${data.apiMode === 'openwrt' ? 'selected' : ''}>OpenWrt ubus JSON-RPC</option>
-        </select>
-        <input id="api-url" class="input ltr mono" placeholder="${tr.apiUrl}" value="${esc(data.apiUrl)}" />
-        <div class="grid2">
-          <input id="api-user" class="input ltr" placeholder="${tr.apiUser}" value="${esc(data.apiUser)}" />
-          <input id="api-pass" type="password" class="input" placeholder="${tr.apiPass}" />
-        </div>
-        <button id="btn-test-api" class="btn btn-ghost">${tr.testApi}</button>
-        ${apiResult ? `<div class="subtle ltr mono">${esc(apiResult)}</div>` : ''}
       </div>
     `;
   }
@@ -465,27 +570,40 @@
   }
 
   function renderDeviceSheet() {
-    if (!selectedIp) return '';
+    if (!selectedKey) return '';
     const tr = T();
-    const scanned = (data.lastScan || []).find(x => x.ip === selectedIp) || { ip: selectedIp, mac: '' };
-    const saved = data.savedDevices[selectedIp] || {};
+    const routerMatch = (data.routerDevices || []).find(x => (x.mac || x.ip) === selectedKey);
+    const scanMatch = (data.lastScan || []).find(x => (x.mac || x.ip) === selectedKey);
+    const dev = routerMatch || scanMatch || { ip: selectedKey, mac: '' };
+    const saved = data.savedDevices[selectedKey] || {};
+    const mac = saved.mac || dev.mac || '';
+    const isSelf = !!wifi.phoneIp && dev.ip === wifi.phoneIp;
+    const linked = profile.hasPassword && profile.driverId !== 'universal_web';
+
     return `
       <div class="modal-bg" id="sheet-bg">
         <div class="sheet">
           <div class="row between"><h3 class="card-title">${tr.editDev}</h3><button id="sh-close" class="btn btn-ghost btn-sm">${tr.close}</button></div>
-          <div class="subtle ltr mono">${esc(selectedIp)}${(saved.mac || scanned.mac) ? ` • ${esc(saved.mac || scanned.mac)}` : ''}</div>
+          <div class="subtle ltr mono">${esc(dev.ip || '—')}${mac ? ` • ${esc(mac)}` : ''}</div>
           <div class="row">
-            <button id="sh-copy-ip" class="btn btn-ghost btn-sm">${tr.copyIp}</button>
+            <button id="sh-copy-ip" class="btn btn-ghost btn-sm" data-val="${esc(dev.ip || '')}">${tr.copyIp}</button>
+            ${mac ? `<button id="sh-copy-mac" class="btn btn-ghost btn-sm" data-val="${esc(mac)}">${tr.copyMac}</button>` : ''}
             <button id="sh-wol" class="btn btn-ghost btn-sm">${tr.wol}</button>
           </div>
+          ${linked && profile.supportsBlock && mac && !isSelf ? `
+            <button id="sh-toggle-block" class="btn ${dev.blocked ? 'btn-primary' : 'btn-danger'} btn-full" data-mac="${esc(mac)}" data-ip="${esc(dev.ip || '')}" data-name="${esc(saved.name || dev.name || '')}" data-blocked="${dev.blocked ? '1' : '0'}">
+              ${dev.blocked ? tr.unblock : tr.block}
+            </button>
+          ` : ''}
           <form id="sh-form" style="display:flex; flex-direction:column; gap:9px;">
-            <div><label class="label">${tr.customName}</label><input name="name" class="input" value="${esc(saved.name || scanned.hostname || '')}" /></div>
+            <div><label class="label">${tr.customName}</label><input name="name" class="input" value="${esc(saved.name || dev.name || dev.hostname || '')}" /></div>
             <div class="grid2">
               <div><label class="label">${tr.group}</label><select name="group" class="input">${Object.entries(tr.groups).map(([k, v]) => `<option value="${k}" ${saved.group === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-              <div><label class="label">${tr.macAddr}</label><input name="mac" class="input ltr mono" placeholder="AA:BB:CC:DD:EE:FF" value="${esc(saved.mac || scanned.mac || '')}" /></div>
+              <div><label class="label">${tr.macAddr}</label><input name="mac" class="input ltr mono" placeholder="AA:BB:CC:DD:EE:FF" value="${esc(mac)}" /></div>
               <div><label class="label">${tr.speedGoal}</label><input name="speedGoal" type="number" class="input ltr" value="${saved.speedGoal || 0}" /></div>
-              <div><label class="label">${tr.quotaGoal}</label><input name="quotaGoal" type="number" class="input ltr" value="${saved.quotaGoal || 0}" /></div>
+              <div><label class="label">${tr.ulGoal}</label><input name="ulGoal" type="number" class="input ltr" value="${saved.ulGoal || 0}" /></div>
             </div>
+            ${linked && profile.supportsSpeedLimit ? `<button type="button" id="sh-apply-speed" class="btn btn-ghost btn-full" data-mac="${esc(mac)}" data-ip="${esc(dev.ip || '')}">${tr.applySpeed}</button>` : ''}
             <div><label class="label">${tr.notes}</label><input name="notes" class="input" value="${esc(saved.notes || '')}" /></div>
             <button type="submit" class="btn btn-primary btn-full">${tr.save}</button>
           </form>
@@ -533,9 +651,7 @@
           <div class="brand-dot">${icons.security}</div>
           <div><div class="top-title">${tr.brand}</div><div class="top-sub">${tr.brandSub}</div></div>
         </div>
-        <div class="top-actions">
-          <button id="t-lang" class="btn btn-ghost btn-sm">${tr.langBtn}</button>
-        </div>
+        <div class="top-actions"><button id="t-lang" class="btn btn-ghost btn-sm">${tr.langBtn}</button></div>
       </header>
       <main class="main">${body}</main>
       <nav class="bottom-nav">
@@ -550,25 +666,22 @@
 
   function bind() {
     const tr = T();
-    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
+    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; if (tab === 'router' || tab === 'home') refreshWifi(); render(); }));
     document.getElementById('t-lang').addEventListener('click', () => { data.lang = data.lang === 'ar' ? 'en' : 'ar'; syncDir(); save(); render(); });
 
     const rw = document.getElementById('btn-ref-wifi'); if (rw) rw.addEventListener('click', () => { refreshWifi(); render(); });
     const bg = document.getElementById('btn-grant'); if (bg && N) bg.addEventListener('click', () => N.requestLocationPermission());
-    const og = document.getElementById('btn-open-gw'); if (og) og.addEventListener('click', () => { if (N) N.openRouterAdmin('http://' + wifi.gatewayIp); else toast('http://' + wifi.gatewayIp); });
-    const gs = document.getElementById('btn-go-scan'); if (gs) gs.addEventListener('click', () => { tab = 'devices'; startScan(); });
+    const og = document.getElementById('btn-open-gw'); if (og) og.addEventListener('click', () => { if (N) N.openRouterAdmin('https://' + wifi.gatewayIp); });
+    const gr = document.getElementById('btn-go-router-setup'); if (gr) gr.addEventListener('click', () => { tab = 'router'; render(); });
+    const gds = document.getElementById('btn-go-devices-sync'); if (gds) gds.addEventListener('click', () => { tab = 'devices'; syncFromRouter(); });
     const bs = document.getElementById('btn-scan'); if (bs) bs.addEventListener('click', startScan);
+    const bsr = document.getElementById('btn-sync-router'); if (bsr) bsr.addEventListener('click', syncFromRouter);
 
     const qRenew = document.getElementById('q-renew');
     const qDays = document.getElementById('q-days');
     if (qRenew && qDays) {
-      qRenew.addEventListener('input', () => {
-        const d = calcDaysUntilRenewal(qRenew.value);
-        if (d !== null) qDays.value = String(d);
-      });
-      qDays.addEventListener('input', () => {
-        qRenew.value = '';
-      });
+      qRenew.addEventListener('input', () => { const d = calcDaysUntilRenewal(qRenew.value); if (d !== null) qDays.value = String(d); });
+      qDays.addEventListener('input', () => { qRenew.value = ''; });
     }
     const sq = document.getElementById('btn-save-q');
     if (sq) sq.addEventListener('click', () => {
@@ -587,35 +700,53 @@
       save(); render(); toast(tr.saved);
     });
 
-    document.querySelectorAll('[data-ip]').forEach(el => el.addEventListener('click', () => { selectedIp = el.dataset.ip; render(); }));
+    document.querySelectorAll('[data-toggle-block]').forEach(btn => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mac = btn.dataset.toggleBlock;
+      const ip = btn.dataset.ip || '';
+      const name = btn.dataset.name || '';
+      const nextBlocked = btn.dataset.blocked !== '1';
+      busyMac = mac; render();
+      if (N) N.routerSetBlocked(mac, ip, name, nextBlocked, '__onBlockResult');
+      else setTimeout(() => window.__onBlockResult({ ok: true, message: nextBlocked ? 'Blocked (demo)' : 'Unblocked (demo)' }), 400);
+    }));
+
+    document.querySelectorAll('[data-key]').forEach(el => el.addEventListener('click', () => { selectedKey = el.dataset.key; render(); }));
 
     const sp = document.getElementById('btn-speed');
-    if (sp) sp.addEventListener('click', () => {
-      testingSpeed = true; render();
-      if (N) N.runSpeedTest(wifi.gatewayIp, '__onSpeedResult');
-      else setTimeout(() => window.__onSpeedResult({ ok: true, downMbps: 24.5, pingMs: 22 }), 500);
-    });
+    if (sp) sp.addEventListener('click', () => { testingSpeed = true; render(); if (N) N.runSpeedTest(wifi.gatewayIp, '__onSpeedResult'); });
     const dg = document.getElementById('btn-diag');
-    if (dg) dg.addEventListener('click', () => {
-      if (N) N.runDiagnostics(wifi.gatewayIp, '__onDiagResult');
-      else window.__onDiagResult({ checks: [{ target: wifi.gatewayIp, role: 'GATEWAY', reachable: true, latencyMs: 3 }, { target: '1.1.1.1', role: 'DNS', reachable: true, latencyMs: 21 }] });
-    });
+    if (dg) dg.addEventListener('click', () => { if (N) N.runDiagnostics(wifi.gatewayIp, '__onDiagResult'); });
 
-    const od = document.getElementById('btn-open-detected'); if (od) od.addEventListener('click', () => { if (N) N.openRouterAdmin('http://' + wifi.gatewayIp); });
+    const det = document.getElementById('btn-detect');
+    if (det) det.addEventListener('click', () => { detecting = true; routerStatusMsg = ''; render(); if (N) N.detectRouterModel('__onDetectResult'); });
+    const bss = document.getElementById('btn-save-sync');
+    if (bss) bss.addEventListener('click', () => {
+      const payload = {
+        driverId: document.getElementById('rp-driver').value,
+        baseUrl: document.getElementById('rp-url').value.trim(),
+        username: document.getElementById('rp-user').value.trim() || 'admin',
+        password: document.getElementById('rp-pass').value,
+        trustLocalCert: document.getElementById('rp-trust').checked
+      };
+      if (N) {
+        const res = JSON.parse(N.saveRouterProfile(JSON.stringify(payload)));
+        profile = JSON.parse(N.getRouterProfile());
+        if (res.ok && payload.driverId !== 'universal_web') syncFromRouter();
+        else { toast(res.ok ? tr.saved : (res.error || 'Error')); render(); }
+      }
+    });
+    const rbd = document.getElementById('btn-reboot-direct');
+    if (rbd) rbd.addEventListener('click', () => { if (confirm(tr.confirmReboot) && N) N.routerReboot('__onRebootResult'); });
+    const cp = document.getElementById('btn-clear-prof');
+    if (cp) cp.addEventListener('click', () => { if (confirm(tr.confirmClear) && N) { N.clearRouterProfile(); data.routerDevices = []; save(); refreshWifi(); render(); toast(tr.saved); } });
+
+    const od = document.getElementById('btn-open-detected'); if (od) od.addEventListener('click', () => { if (N) N.openRouterAdmin('https://' + wifi.gatewayIp); });
     const oc = document.getElementById('btn-open-custom'); if (oc) oc.addEventListener('click', () => {
       const u = document.getElementById('custom-gw').value.trim();
-      if (N) N.openRouterAdmin(u.startsWith('http') ? u : 'http://' + u);
+      if (N) N.openRouterAdmin(u.startsWith('http') ? u : 'https://' + u);
     });
     document.querySelectorAll('[data-open-ip]').forEach(b => b.addEventListener('click', () => { if (N) N.openRouterAdmin('http://' + b.dataset.openIp); }));
-
-    const ta = document.getElementById('btn-test-api');
-    if (ta) ta.addEventListener('click', () => {
-      data.apiMode = document.getElementById('api-mode').value;
-      data.apiUrl = document.getElementById('api-url').value.trim();
-      data.apiUser = document.getElementById('api-user').value.trim();
-      save();
-      if (N) N.testRouterApi(data.apiMode, data.apiUrl, data.apiUser, document.getElementById('api-pass').value, '__onApiResult');
-    });
 
     const pf = document.getElementById('pw-form');
     if (pf) pf.addEventListener('submit', (e) => {
@@ -625,43 +756,54 @@
       if (r.ok) pf.reset();
     });
     const bt = document.getElementById('btn-theme'); if (bt) bt.addEventListener('click', () => { data.theme = data.theme === 'dark' ? 'light' : 'dark'; syncDir(); save(); render(); });
-    const bl = document.getElementById('btn-lock'); if (bl) bl.addEventListener('click', () => { unlocked = false; selectedIp = null; render(); });
+    const bl = document.getElementById('btn-lock'); if (bl) bl.addEventListener('click', () => { unlocked = false; selectedKey = null; render(); });
     const sc = document.getElementById('btn-share-csv');
     if (sc) sc.addEventListener('click', () => {
-      const header = data.lang === 'en' ? 'IP,Name,Group,MAC,LatencyMs' : 'IP,الاسم,المجموعة,MAC,البنج';
-      const rows = (data.lastScan || []).map(d => {
-        const sv = data.savedDevices[d.ip] || {};
-        return `${d.ip},"${(sv.name || d.hostname || '').replace(/"/g, '""')}",${sv.group || ''},${sv.mac || d.mac || ''},${d.latencyMs}`;
+      const list = (data.routerDevices && data.routerDevices.length) ? data.routerDevices : (data.lastScan || []);
+      const header = data.lang === 'en' ? 'Name,IP,MAC,Band,Blocked' : 'الاسم,IP,MAC,الشبكة,محظور';
+      const rows = list.map(d => {
+        const sv = data.savedDevices[d.mac || d.ip] || {};
+        return `"${(sv.name || d.name || d.hostname || '').replace(/"/g, '""')}",${d.ip || ''},${sv.mac || d.mac || ''},${d.band || ''},${d.blocked ? 'yes' : 'no'}`;
       });
-      const csv = [header, ...rows].join('\n');
-      if (N) N.shareText('NetGuard Devices Report', csv);
-      else toast(csv);
+      if (N) N.shareText('NetGuard Devices Report', [header, ...rows].join('\n'));
     });
 
     // Sheet
-    const sbg = document.getElementById('sheet-bg'); if (sbg) sbg.addEventListener('click', (e) => { if (e.target === sbg) { selectedIp = null; render(); } });
-    const scl = document.getElementById('sh-close'); if (scl) scl.addEventListener('click', () => { selectedIp = null; render(); });
-    const sci = document.getElementById('sh-copy-ip'); if (sci) sci.addEventListener('click', () => { if (N) N.copyToClipboard(selectedIp); toast(tr.copied); });
+    const sbg = document.getElementById('sheet-bg'); if (sbg) sbg.addEventListener('click', (e) => { if (e.target === sbg) { selectedKey = null; render(); } });
+    const scl = document.getElementById('sh-close'); if (scl) scl.addEventListener('click', () => { selectedKey = null; render(); });
+    const sci = document.getElementById('sh-copy-ip'); if (sci) sci.addEventListener('click', () => { if (N) N.copyToClipboard(sci.dataset.val); toast(tr.copied); });
+    const scm = document.getElementById('sh-copy-mac'); if (scm) scm.addEventListener('click', () => { if (N) N.copyToClipboard(scm.dataset.val); toast(tr.copied); });
+    const stb = document.getElementById('sh-toggle-block');
+    if (stb) stb.addEventListener('click', () => {
+      const nextBlocked = stb.dataset.blocked !== '1';
+      busyMac = stb.dataset.mac; selectedKey = null; render();
+      if (N) N.routerSetBlocked(stb.dataset.mac, stb.dataset.ip, stb.dataset.name, nextBlocked, '__onBlockResult');
+    });
+    const sas = document.getElementById('sh-apply-speed');
+    if (sas) sas.addEventListener('click', () => {
+      const dl = Number(document.querySelector('#sh-form input[name="speedGoal"]').value || 0);
+      const ul = Number(document.querySelector('#sh-form input[name="ulGoal"]').value || 0);
+      if (N) N.routerSetSpeedLimit(sas.dataset.mac, sas.dataset.ip, dl, ul, '__onSpeedLimitResult');
+    });
     const swol = document.getElementById('sh-wol');
     if (swol) swol.addEventListener('click', () => {
       const macInp = document.querySelector('#sh-form input[name="mac"]');
-      const mac = (macInp ? macInp.value : '').trim();
-      const r = N ? JSON.parse(N.sendWakeOnLan(mac)) : { ok: !!mac };
+      const r = N ? JSON.parse(N.sendWakeOnLan((macInp ? macInp.value : '').trim())) : { ok: false };
       toast(r.ok ? tr.wolSent : tr.wolErr);
     });
     const sf = document.getElementById('sh-form');
     if (sf) sf.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(sf);
-      data.savedDevices[selectedIp] = {
+      data.savedDevices[selectedKey] = {
         name: String(fd.get('name') || '').trim(),
         group: String(fd.get('group') || 'family'),
         mac: String(fd.get('mac') || '').trim().toUpperCase(),
         speedGoal: Number(fd.get('speedGoal') || 0),
-        quotaGoal: Number(fd.get('quotaGoal') || 0),
+        ulGoal: Number(fd.get('ulGoal') || 0),
         notes: String(fd.get('notes') || '').trim()
       };
-      save(); selectedIp = null; render(); toast(tr.saved);
+      save(); selectedKey = null; render(); toast(tr.saved);
     });
   }
 

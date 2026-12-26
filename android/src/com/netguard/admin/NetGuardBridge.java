@@ -58,12 +58,16 @@ public class NetGuardBridge {
     private final MainActivity activity;
     private final WebView webView;
     private final SharedPreferences prefs;
+    private final SecureCredStore credStore;
+    private final RouterDriverManager driverManager;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     public NetGuardBridge(MainActivity activity, WebView webView) {
         this.activity = activity;
         this.webView = webView;
         this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.credStore = new SecureCredStore(activity);
+        this.driverManager = new RouterDriverManager();
     }
 
     public void shutdown() {
@@ -610,39 +614,177 @@ public class NetGuardBridge {
     }
 
     // ------------------------------------------------------------------
-    // Optional Router API Direct Calls (MikroTik / OpenWrt / NetGuard Server)
+    // Pluggable Direct Router Drivers (ZTE H188A / MikroTik / OpenWrt)
     // ------------------------------------------------------------------
+    private String currentGatewayKey() {
+        try {
+            JSONObject wifi = new JSONObject(getWifiInfo());
+            String ssid = wifi.optString("ssid", "").trim();
+            String gw = wifi.optString("gatewayIp", "192.168.1.1").trim();
+            return ssid.isEmpty() ? gw : (gw + "_" + ssid);
+        } catch (Exception e) {
+            return "192.168.1.1";
+        }
+    }
+
+    @JavascriptInterface
+    public String getRouterProfile() {
+        try {
+            String key = currentGatewayKey();
+            RouterModels.RouterCredentials c = credStore.loadProfile(key);
+            RouterDriver d = driverManager.get(c.driverId);
+            JSONObject o = new JSONObject();
+            o.put("gatewayKey", key);
+            o.put("driverId", c.driverId);
+            o.put("baseUrl", c.baseUrl);
+            o.put("username", c.username);
+            o.put("hasPassword", c.password != null && !c.password.isEmpty());
+            o.put("trustLocalCert", c.trustLocalCert);
+            o.put("supportsDirectDevices", d != null && d.supportsDirectDevices());
+            o.put("supportsBlock", d != null && d.supportsBlock());
+            o.put("supportsSpeedLimit", d != null && d.supportsSpeedLimit());
+            o.put("supportsReboot", d != null && d.supportsReboot());
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"driverId\":\"universal_web\",\"hasPassword\":false}";
+        }
+    }
+
+    @JavascriptInterface
+    public String saveRouterProfile(String json) {
+        try {
+            JSONObject in = new JSONObject(json);
+            String key = currentGatewayKey();
+            RouterModels.RouterCredentials cur = credStore.loadProfile(key);
+            cur.gatewayKey = key;
+            cur.driverId = in.optString("driverId", cur.driverId);
+            cur.baseUrl = in.optString("baseUrl", cur.baseUrl).trim();
+            cur.username = in.optString("username", cur.username).trim();
+            cur.trustLocalCert = in.optBoolean("trustLocalCert", true);
+            String pw = in.optString("password", "");
+            if (!pw.isEmpty()) cur.password = pw;
+            boolean ok = credStore.saveProfile(cur);
+            return "{\"ok\":" + ok + "}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    @JavascriptInterface
+    public void clearRouterProfile() {
+        credStore.clearProfile(currentGatewayKey());
+    }
+
+    @JavascriptInterface
+    public void detectRouterModel(final String callbackName) {
+        executor.execute(() -> {
+            try {
+                JSONObject wifi = new JSONObject(getWifiInfo());
+                String gw = wifi.optString("gatewayIp", "192.168.1.1");
+                RouterModels.RouterResult r = driverManager.detectModel(gw, true);
+                emitJs(callbackName, r.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Auto-detect failed").toJson().toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void routerSyncDevices(final String callbackName) {
+        executor.execute(() -> {
+            try {
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterDriver d = driverManager.get(c.driverId);
+                if (d == null) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Select a direct router driver first (ZTE H188A / MikroTik / OpenWrt).").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterResult res = d.testAndSync(c);
+                emitJs(callbackName, res.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Sync failed: " + e.getMessage()).toJson().toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void routerSetBlocked(final String mac, final String ip, final String name, final boolean blocked, final String callbackName) {
+        executor.execute(() -> {
+            try {
+                JSONObject wifi = new JSONObject(getWifiInfo());
+                String phoneIp = wifi.optString("phoneIp", "");
+                if (blocked && !phoneIp.isEmpty() && phoneIp.equals(ip)) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Blocked refused: cannot disconnect your own phone!").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterDriver d = driverManager.get(c.driverId);
+                if (d == null || !d.supportsBlock()) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Active router profile does not support one-tap blocking.").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterResult res = d.setBlocked(c, mac, ip, name, blocked);
+                emitJs(callbackName, res.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Action failed: " + e.getMessage()).toJson().toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void routerSetSpeedLimit(final String mac, final String ip, final double downMbps, final double upMbps, final String callbackName) {
+        executor.execute(() -> {
+            try {
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterDriver d = driverManager.get(c.driverId);
+                if (d == null || !d.supportsSpeedLimit()) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Speed limit requires MikroTik RouterOS or router QoS page.").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterResult res = d.setSpeedLimit(c, mac, ip, downMbps, upMbps);
+                emitJs(callbackName, res.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Speed limit failed: " + e.getMessage()).toJson().toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void routerReboot(final String callbackName) {
+        executor.execute(() -> {
+            try {
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey());
+                RouterDriver d = driverManager.get(c.driverId);
+                if (d == null || !d.supportsReboot()) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Active router profile does not support direct reboot.").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterResult res = d.reboot(c);
+                emitJs(callbackName, res.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Reboot failed: " + e.getMessage()).toJson().toString());
+            }
+        });
+    }
+
     @JavascriptInterface
     public void testRouterApi(final String mode, final String baseUrl, final String user, final String pass, final String callbackName) {
         executor.execute(() -> {
             try {
-                if ("mikrotik".equals(mode)) {
-                    URL url = new URL(baseUrl.replaceAll("/+$", "") + "/rest/system/identity");
-                    HttpURLConnection c = (HttpURLConnection) url.openConnection();
-                    c.setConnectTimeout(4000);
-                    c.setReadTimeout(4000);
-                    String tok = Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-                    c.setRequestProperty("Authorization", "Basic " + tok);
-                    int code = c.getResponseCode();
-                    c.disconnect();
-                    emitJs(callbackName, "{\"ok\":" + (code == 200) + ",\"code\":" + code + "}");
-                } else if ("openwrt".equals(mode)) {
-                    URL url = new URL(baseUrl.replaceAll("/+$", "") + "/ubus");
-                    HttpURLConnection c = (HttpURLConnection) url.openConnection();
-                    c.setRequestMethod("POST");
-                    c.setDoOutput(true);
-                    c.setConnectTimeout(4000);
-                    c.setRequestProperty("Content-Type", "application/json");
-                    String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"call\",\"params\":[\"00000000000000000000000000000000\",\"session\",\"login\",{\"username\":\"" + user.replace("\"", "") + "\",\"password\":\"" + pass.replace("\"", "") + "\"}]}";
-                    try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
-                    int code = c.getResponseCode();
-                    c.disconnect();
-                    emitJs(callbackName, "{\"ok\":" + (code == 200) + ",\"code\":" + code + "}");
-                } else {
-                    emitJs(callbackName, "{\"ok\":false,\"error\":\"unsupported_mode\"}");
+                RouterModels.RouterCredentials c = new RouterModels.RouterCredentials();
+                c.driverId = mode;
+                c.baseUrl = baseUrl;
+                c.username = user;
+                c.password = pass;
+                c.trustLocalCert = true;
+                RouterDriver d = driverManager.get(mode);
+                if (d == null) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Unsupported driver").toJson().toString());
+                    return;
                 }
+                emitJs(callbackName, d.testAndSync(c).toJson().toString());
             } catch (Exception e) {
-                emitJs(callbackName, "{\"ok\":false,\"error\":\"connect_failed\"}");
+                emitJs(callbackName, RouterModels.RouterResult.fail("Connect failed").toJson().toString());
             }
         });
     }
