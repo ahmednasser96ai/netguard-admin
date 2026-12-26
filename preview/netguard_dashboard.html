@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetGuard Admin — حارس الشبكة</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .ltr-num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .surface-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+    .surface-subtle { background: var(--secondary); border: 1px solid var(--card-border); border-radius: 10px; }
+    .badge-ok { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); border: 1px solid color-mix(in srgb, var(--success) 30%, transparent); }
+    .badge-warn { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); }
+    .badge-err { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); border: 1px solid color-mix(in srgb, var(--error) 30%, transparent); }
+    .badge-info { background: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent); }
+    .badge-muted { background: var(--secondary); color: var(--muted-foreground); border: 1px solid var(--border); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 9px; font-weight: 600; font-size: 13px; padding: 7px 12px;
+      cursor: pointer; transition: opacity 0.15s ease, background 0.15s ease;
+      border: 1px solid transparent; white-space: nowrap; font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-ghost { background: transparent; color: var(--foreground); border-color: var(--border); }
+    .btn-ghost:hover { background: var(--secondary); }
+    .btn-danger { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); border-color: color-mix(in srgb, var(--error) 32%, transparent); }
+    .btn-success { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 32%, transparent); }
+    .btn-warn { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 32%, transparent); }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
+      border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted-foreground);
+      background: transparent; border: 1px solid transparent; cursor: pointer; text-align: start; white-space: nowrap;
+    }
+    .nav-item:hover { background: var(--secondary); color: var(--foreground); }
+    .nav-item.active { background: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 26%, transparent); }
+    .input-field { width: 100%; background: var(--content); color: var(--foreground); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; outline: none; font-family: inherit; }
+    .input-field:focus { border-color: var(--primary); }
+    .progress-track { width: 100%; height: 7px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .switch-btn { position: relative; width: 42px; height: 24px; border-radius: 999px; background: var(--border); cursor: pointer; transition: background 0.2s ease; flex-shrink: 0; border: none; padding: 0; }
+    .switch-btn[aria-checked="true"] { background: var(--primary); }
+    .switch-knob { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 999px; background: var(--card); transition: transform 0.2s ease; }
+    html[dir="rtl"] .switch-btn[aria-checked="true"] .switch-knob { transform: translateX(-18px); }
+    html[dir="ltr"] .switch-btn[aria-checked="true"] .switch-knob { transform: translateX(18px); }
+    .sidebar-panel { border-inline-end: 1px solid var(--border); background: var(--sidebar); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.48); z-index: 60; display: flex; justify-content: flex-start; align-items: stretch; }
+    .drawer-panel { width: min(460px, 100%); background: var(--card); border-inline-end: 1px solid var(--border); height: 100%; overflow-y: auto; padding: 18px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.52); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .toast-container { position: fixed; bottom: 18px; inset-inline-end: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 36px)); }
+    .row-hover:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent); }
+    table th, table td { text-align: start; }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="app"></div>
+  <div id="toast-root" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'netguard_admin_bilingual_v2';
+
+      const icons = {
+        shield: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        activity: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+        users: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        pie: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
+        clock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        router: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6.01 18H6"/><path d="M10.01 18H10"/><path d="M15 10v4"/><path d="M17.84 7.17a4 4 0 0 0-5.66 0"/><path d="M20.66 4.34a8 8 0 0 0-11.31 0"/></svg>',
+        lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        unlock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+        gauge: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
+        close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+        bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+        plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'
+      };
+
+      const DNS_PROFILES = {
+        isp: 'Auto (ISP DNS)',
+        cloudflare: '1.1.1.1 / 1.0.0.1',
+        adguard: '94.140.14.14 / 94.140.15.15',
+        family: '1.1.1.3 / 1.0.0.3',
+        custom: '1.1.1.1 / 8.8.8.8'
+      };
+
+      const I18N = {
+        ar: {
+          brand: 'حارس الشبكة', brandSub: 'حساب الأدمن الوحيد', langBtn: 'EN', demoBadge: 'محاكاة Demo',
+          demoBanner: 'وضع المحاكاة التفاعلي • لتطبيق الأوامر على الراوتر الحقيقي استخدم الخادم المحلي netguard/server.py',
+          lockTitle: 'حارس الشبكة — NetGuard', lockSub: 'بوابة تحكم الراوتر بحساب الأدمن الوحيد والرئيسي',
+          lockHint: 'محمي ولا يسمح بإنشاء حسابات أخرى. كلمة المرور التجريبية:',
+          adminAccount: 'حساب الأدمن', adminSole: 'admin (الأدمن الوحيد)', passLabel: 'كلمة مرور الأدمن',
+          enterBtn: 'دخول للوحة الأدمن', quickDemo: 'دخول سريع للتجربة', bruteHint: 'حماية من التخمين: قفل بعد 5 محاولات خاطئة',
+          lockNow: 'قفل اللوحة فوراً',
+          nav: { overview: 'نظرة عامة والسرعة', devices: 'الأجهزة والتحكم', analytics: 'الباقة والتقارير', schedules: 'الجدولة والأمان', router: 'الراوتر والتشخيص' },
+          types: { laptop: 'لابتوب', phone: 'هاتف', tv: 'تلفزيون ذكي', tablet: 'تابلت', console: 'ألعاب / كونسول', desktop: 'كمبيوتر مكتبي', camera: 'كاميرا / IoT', unknown: 'غير معروف' },
+          groups: { admin: 'الأدمن (أولوية)', family: 'العائلة', kids: 'الأطفال', gaming: 'الألعاب والعمل', guest: 'الضيوف', iot: 'أجهزة ذكية', quarantine: 'قيد المراجعة' },
+          scenes: { normal: 'عادي', gaming: 'ألعاب واجتماع', saver: 'توفير الباقة', guest: 'تقييد الضيوف', pause_all: 'فصل الكل (عدا الأدمن)' },
+          actions: { disconnect: 'فصل تلقائي عند انتهاء السعة', throttle: 'تخفيض السرعة إلى 0.5 Mbps', notify: 'تنبيه فقط' },
+          status: { pending: 'بانتظار موافقتك', blocked: 'محظور', paused: 'مفصول مؤقتاً', throttled: 'مقيد (وصل للحد)', offline: 'غير متصل', active: 'متصل' },
+          dnsLabels: { isp: 'تلقائي (ISP)', cloudflare: 'Cloudflare السريع (1.1.1.1)', adguard: 'AdGuard حجب الإعلانات', family: 'Cloudflare العائلي الآمن', custom: 'مخصص' },
+          pendingAlert: (n) => `تنبيه أمني: يوجد ${n} جهاز جديد في الحجر المؤقت بانتظار موافقتك.`,
+          reviewNew: 'مراجعة الأجهزة الجديدة',
+          dlLive: 'التحميل اللحظي', ulLive: 'الرفع اللحظي', of: 'من أصل',
+          connected: 'الأجهزة المتصلة', blockedW: 'محظور/موقوف', throttledW: 'مقيد',
+          quotaUsed: 'استهلاك الباقة', liveSpeedTitle: 'مراقبة سرعة الإنترنت الحية',
+          runSpeedtest: 'فحص السرعة', testing: 'جارٍ الفحص...', copySummary: 'نسخ الملخص',
+          dlSeries: 'التحميل (Download)', ulSeries: 'الرفع (Upload)', oldest: 'الأقدم', now: 'الآن',
+          quickScenes: 'أوضاع التحكم السريع', activeScene: 'الوضع الحالي',
+          forecast: 'توقعات الباقة الشهرية', daysLeft: 'متبقي للتجديد', days: 'أيام', dailyAllow: 'المسموح يومياً',
+          top5: 'أكثر 5 أجهزة استهلاكاً', advisor: 'المستشار الذكي', manageAll: 'إدارة الكل',
+          searchPh: 'ابحث بالاسم أو IP أو MAC...', addDev: 'إضافة جهاز', resetAll: 'تصفير الكل', exportCsv: 'تصدير CSV',
+          backupJson: 'نسخة احتياطية JSON', restoreJson: 'استعادة JSON',
+          filters: { all: 'الكل', online: 'متصل', pending: 'جديد', blocked: 'محظور/موقوف', throttled: 'مقيد السرعة' },
+          groupPolicy: 'سياسة جماعية للمجموعة', apply: 'تطبيق',
+          thDev: 'الجهاز', thAddr: 'IP / MAC', thSt: 'الحالة', thSpd: 'السرعة / الحد', thUse: 'الاستهلاك (شهر / يوم)', thAct: 'تحكم',
+          unlimited: 'غير محدود', today: 'اليوم', allow: 'سماح', block: 'حظر', pause: 'فصل', resume: 'تشغيل', limits: 'تحديد',
+          pkgTitle: 'إدارة باقة الإنترنت الشهرية', ispName: 'اسم الباقة', pkgGb: 'سعة الباقة (GB)', contractDown: 'السرعة المتعاقدة (Mbps)',
+          cycleDay: 'يوم الدورة الحالي', savePkg: 'حفظ الباقة', dailyChart: 'الاستهلاك اليومي (GB)',
+          byGroup: 'توزيع الاستهلاك حسب المجموعة', speedHist: 'سجل فحوصات السرعة', time: 'الوقت', dl: 'تحميل', ul: 'رفع',
+          schedTitle: 'الجدولة الزمنية والرقابة الأبوية', addSched: 'إضافة جدول', fullCut: 'فصل كامل', cap: 'تقييد', del: 'حذف',
+          secPol: 'سياسات الحماية وكشف المتسللين',
+          pols: [
+            ['quarantineNewDevices', 'وضع الموافقة المسبقة (Whitelist)', 'أي جهاز جديد يُحجب تلقائياً حتى توافق عليه.'],
+            ['notifyNewDevice', 'تنبيه دخول جهاز غير معروف', 'إرسال إشعار فوري عند اتصال MAC جديد.'],
+            ['notifyQuota80', 'تنبيه 80% من الباقة', 'تحذير قبل نفاد سعة أي جهاز أو الباقة.']
+          ],
+          adminSec: 'أمان حساب الأدمن الوحيد', curPass: 'كلمة المرور الحالية', newPass: 'كلمة مرور جديدة', lockMin: 'القفل التلقائي (دقائق)',
+          saveSec: 'حفظ الأمان', sessionsTitle: 'الجلسات النشطة', revokeOthers: 'طرد الباقي', current: 'الحالية',
+          routerTitle: 'إعدادات الراوتر و DNS الآمن', adapter: 'محوّل الراوتر', dnsProf: 'ملف DNS', dnsSrv: 'خوادم DNS',
+          guestSsid: 'شبكة الضيوف', guestPass: 'كلمة مرور الضيوف', copyGuest: 'نسخ بيانات الضيوف', show: 'إظهار', hide: 'إخفاء',
+          reboot: 'إعادة تشغيل الراوتر', resetDemo: 'إعادة بيانات التجربة', save: 'حفظ',
+          diagTitle: 'تشخيص الشبكة (Ping / DNS)', diagDesc: 'اعرف إذا كان البطء من الراوتر أم شركة الإنترنت', runDiag: 'فحص الآن',
+          alertsTitle: 'الإشعارات', markRead: 'قراءة الكل', logsTitle: 'سجل النشاط',
+          close: 'إغلاق', copyMac: 'نسخ MAC', wol: 'تشغيل عن بُعد (WoL)',
+          pause15: 'فصل 15 د', pause1h: 'فصل ساعة', adminProt: 'جهاز الأدمن محمي من الفصل أو الحظر.',
+          name: 'الاسم', grp: 'المجموعة', type: 'النوع', dlLim: 'حد التحميل (Mbps)', ulLim: 'حد الرفع (Mbps)',
+          dLim: 'حد يومي (GB)', mLim: 'حد شهري (GB)', onQuota: 'عند انتهاء السعة', vip: 'أولوية VIP', prot: 'حماية من الفصل',
+          saveDev: 'حفظ التعديلات', resetOne: 'تصفير الاستهلاك', delDev: 'حذف الجهاز', copied: 'تم النسخ.',
+          addDevTitle: 'إضافة / حجز جهاز يدوياً', from: 'من', to: 'إلى', action: 'الإجراء'
+        },
+        en: {
+          brand: 'NetGuard', brandSub: 'Sole Admin Console', langBtn: 'عربي', demoBadge: 'Demo Simulation',
+          demoBanner: 'Interactive simulation mode • Run local netguard/server.py to connect your real router',
+          lockTitle: 'NetGuard Admin', lockSub: 'Router control portal with a single main admin account',
+          lockHint: 'No extra accounts allowed. Demo password:',
+          adminAccount: 'Admin Account', adminSole: 'admin (Sole Admin)', passLabel: 'Admin Password',
+          enterBtn: 'Unlock Admin Panel', quickDemo: 'Quick Demo Login', bruteHint: 'Brute-force guard: lock after 5 failed tries',
+          lockNow: 'Lock Panel Now',
+          nav: { overview: 'Overview & Speed', devices: 'Devices & Control', analytics: 'Quota & Reports', schedules: 'Schedules & Security', router: 'Router & Diagnostics' },
+          types: { laptop: 'Laptop', phone: 'Phone', tv: 'Smart TV', tablet: 'Tablet', console: 'Console', desktop: 'Desktop PC', camera: 'Camera / IoT', unknown: 'Unknown' },
+          groups: { admin: 'Admin (Priority)', family: 'Family', kids: 'Kids', gaming: 'Gaming & Work', guest: 'Guests', iot: 'Smart IoT', quarantine: 'Quarantine' },
+          scenes: { normal: 'Normal', gaming: 'Gaming / Call Boost', saver: 'Quota Saver', guest: 'Guest Cap', pause_all: 'Pause All (except Admin)' },
+          actions: { disconnect: 'Auto-disconnect on quota', throttle: 'Throttle to 0.5 Mbps', notify: 'Notify admin only' },
+          status: { pending: 'Pending Approval', blocked: 'Blocked', paused: 'Paused', throttled: 'Throttled', offline: 'Offline', active: 'Online' },
+          dnsLabels: { isp: 'Auto (ISP DNS)', cloudflare: 'Cloudflare Fast (1.1.1.1)', adguard: 'AdGuard Ad-Block', family: 'Cloudflare Family Safe', custom: 'Custom DNS' },
+          pendingAlert: (n) => `Security alert: ${n} new device(s) quarantined awaiting approval.`,
+          reviewNew: 'Review New Devices',
+          dlLive: 'Live Download', ulLive: 'Live Upload', of: 'of',
+          connected: 'Connected Devices', blockedW: 'blocked/paused', throttledW: 'throttled',
+          quotaUsed: 'Monthly Quota', liveSpeedTitle: 'Live Internet Speed Monitor',
+          runSpeedtest: 'Speed Test', testing: 'Testing...', copySummary: 'Copy Summary',
+          dlSeries: 'Download', ulSeries: 'Upload', oldest: '60s ago', now: 'Now',
+          quickScenes: 'Quick Control Scenes', activeScene: 'Active mode',
+          forecast: 'Monthly Quota Forecast', daysLeft: 'Days to reset', days: 'days', dailyAllow: 'Allowed / day',
+          top5: 'Top 5 Consumers', advisor: 'Smart Advisor', manageAll: 'Manage All',
+          searchPh: 'Search name, IP, or MAC...', addDev: 'Add Device', resetAll: 'Reset All', exportCsv: 'Export CSV',
+          backupJson: 'Backup JSON', restoreJson: 'Restore JSON',
+          filters: { all: 'All', online: 'Online', pending: 'Pending', blocked: 'Blocked/Paused', throttled: 'Throttled' },
+          groupPolicy: 'Bulk Group Policy', apply: 'Apply',
+          thDev: 'Device', thAddr: 'IP / MAC', thSt: 'Status', thSpd: 'Speed / Limit', thUse: 'Usage (Mo / Day)', thAct: 'Actions',
+          unlimited: 'Unlimited', today: 'Today', allow: 'Allow', block: 'Block', pause: 'Pause', resume: 'Resume', limits: 'Limits',
+          pkgTitle: 'Monthly Plan Settings', ispName: 'Plan / ISP', pkgGb: 'Quota (GB)', contractDown: 'Contracted Speed (Mbps)',
+          cycleDay: 'Current Cycle Day', savePkg: 'Save Plan', dailyChart: 'Daily Usage Trend (GB)',
+          byGroup: 'Usage by Group', speedHist: 'Speed Test History', time: 'Time', dl: 'Down', ul: 'Up',
+          schedTitle: 'Automated Schedules & Parental Control', addSched: 'Add Schedule', fullCut: 'Full cut', cap: 'Cap', del: 'Delete',
+          secPol: 'Security & Intruder Policies',
+          pols: [
+            ['quarantineNewDevices', 'Whitelist Quarantine Mode', 'Unknown MACs wait for admin approval before getting internet.'],
+            ['notifyNewDevice', 'Alert on unknown device', 'Instant alert when a new MAC connects.'],
+            ['notifyQuota80', '80% quota alert', 'Warn before any device or plan runs out.']
+          ],
+          adminSec: 'Sole Admin Security', curPass: 'Current Password', newPass: 'New Password', lockMin: 'Auto-lock (min)',
+          saveSec: 'Save Security', sessionsTitle: 'Active Sessions', revokeOthers: 'Revoke Others', current: 'Current',
+          routerTitle: 'Router & Safe DNS Settings', adapter: 'Router Adapter', dnsProf: 'DNS Profile', dnsSrv: 'DNS Servers',
+          guestSsid: 'Guest SSID', guestPass: 'Guest Password', copyGuest: 'Copy Guest Info', show: 'Show', hide: 'Hide',
+          reboot: 'Reboot Router', resetDemo: 'Reset Demo Data', save: 'Save',
+          diagTitle: 'Network Diagnostics (Ping / DNS)', diagDesc: 'Spot whether lag comes from your router or ISP', runDiag: 'Run Test',
+          alertsTitle: 'Alerts', markRead: 'Mark All Read', logsTitle: 'Audit Log',
+          close: 'Close', copyMac: 'Copy MAC', wol: 'Wake-on-LAN',
+          pause15: 'Pause 15m', pause1h: 'Pause 1h', adminProt: 'Admin device is protected from blocking.',
+          name: 'Name', grp: 'Group', type: 'Type', dlLim: 'Download Cap (Mbps)', ulLim: 'Upload Cap (Mbps)',
+          dLim: 'Daily Limit (GB)', mLim: 'Monthly Limit (GB)', onQuota: 'On quota reached', vip: 'VIP Priority', prot: 'Protect device',
+          saveDev: 'Save Changes', resetOne: 'Reset Usage', delDev: 'Delete Device', copied: 'Copied.',
+          addDevTitle: 'Add / Reserve Device Manually', from: 'From', to: 'To', action: 'Action'
+        }
+      };
+
+      function createDefaultState() {
+        return {
+          lang: 'ar',
+          admin: { passwordHash: 'admin1234', autoLockMinutes: 15, failedAttempts: 0, lockUntil: 0 },
+          sessions: [
+            { id: 'sess-1', ip: '192.168.1.2', lastActive: 'Now', current: true },
+            { id: 'sess-2', ip: '192.168.1.10', lastActive: '14m ago', current: false }
+          ],
+          settings: {
+            ispName: 'WE Space — 250 GB', packageGB: 250, contractedDownMbps: 30, contractedUpMbps: 3,
+            daysElapsedInCycle: 25, daysInCycle: 30, quarantineNewDevices: true, notifyQuota80: true,
+            notifyNewDevice: true, activeScene: 'normal', routerAdapter: 'demo', gatewayIp: '192.168.1.1',
+            dnsProfile: 'adguard', dnsServer: DNS_PROFILES.adguard, guestSsid: 'Home_Guests', guestPass: 'Guest@2026'
+          },
+          devices: [
+            { id: 'dev-1', name: 'Admin Laptop', type: 'laptop', group: 'admin', ip: '192.168.1.2', mac: 'A4:83:E7:12:4C:01', conn: '5GHz', online: true, status: 'active', protected: true, vip: true, downMbps: 4.5, upMbps: 0.9, downLimit: 0, upLimit: 0, dailyUsedGB: 1.4, dailyLimitGB: 0, monthlyUsedGB: 24.6, monthlyLimitGB: 0, autoAction: 'notify', pausedUntil: 0 },
+            { id: 'dev-2', name: 'Admin iPhone', type: 'phone', group: 'admin', ip: '192.168.1.10', mac: 'D8:BB:2C:71:9A:02', conn: '5GHz', online: true, status: 'active', protected: true, vip: true, downMbps: 1.2, upMbps: 0.25, downLimit: 0, upLimit: 0, dailyUsedGB: 0.55, dailyLimitGB: 0, monthlyUsedGB: 11.2, monthlyLimitGB: 0, autoAction: 'notify', pausedUntil: 0 },
+            { id: 'dev-3', name: 'Living Room Smart TV', type: 'tv', group: 'family', ip: '192.168.1.15', mac: 'BC:14:85:33:E1:15', conn: 'LAN', online: true, status: 'active', protected: false, vip: false, downMbps: 9.1, upMbps: 0.3, downLimit: 12, upLimit: 2, dailyUsedGB: 4.3, dailyLimitGB: 6, monthlyUsedGB: 67.8, monthlyLimitGB: 80, autoAction: 'throttle', pausedUntil: 0 },
+            { id: 'dev-4', name: 'PlayStation 5', type: 'console', group: 'gaming', ip: '192.168.1.40', mac: '70:9E:29:AA:44:40', conn: 'LAN', online: true, status: 'active', protected: false, vip: false, downMbps: 6.1, upMbps: 0.8, downLimit: 20, upLimit: 3, dailyUsedGB: 5.4, dailyLimitGB: 8, monthlyUsedGB: 42.5, monthlyLimitGB: 60, autoAction: 'notify', pausedUntil: 0 },
+            { id: 'dev-5', name: 'Sara Phone', type: 'phone', group: 'family', ip: '192.168.1.22', mac: '3C:5A:B4:19:08:22', conn: '5GHz', online: true, status: 'active', protected: false, vip: false, downMbps: 2.0, upMbps: 0.3, downLimit: 10, upLimit: 2, dailyUsedGB: 1.35, dailyLimitGB: 3, monthlyUsedGB: 16.4, monthlyLimitGB: 30, autoAction: 'throttle', pausedUntil: 0 },
+            { id: 'dev-6', name: 'Youssef iPad', type: 'tablet', group: 'kids', ip: '192.168.1.31', mac: '90:FD:61:4B:12:31', conn: '2.4GHz', online: true, status: 'active', protected: false, vip: false, downMbps: 1.7, upMbps: 0.15, downLimit: 5, upLimit: 1, dailyUsedGB: 2.65, dailyLimitGB: 3, monthlyUsedGB: 19.3, monthlyLimitGB: 25, autoAction: 'disconnect', pausedUntil: 0 },
+            { id: 'dev-7', name: 'Karim Phone (Guest)', type: 'phone', group: 'guest', ip: '192.168.1.54', mac: '54:78:1A:CD:90:54', conn: '2.4GHz', online: true, status: 'throttled', protected: false, vip: false, downMbps: 0.45, upMbps: 0.08, downLimit: 3, upLimit: 1, dailyUsedGB: 1.54, dailyLimitGB: 1.5, monthlyUsedGB: 6.8, monthlyLimitGB: 10, autoAction: 'throttle', pausedUntil: 0 },
+            { id: 'dev-8', name: 'Entrance Camera', type: 'camera', group: 'iot', ip: '192.168.1.60', mac: 'E4:F0:42:55:21:60', conn: '2.4GHz', online: true, status: 'active', protected: false, vip: false, downMbps: 0.12, upMbps: 0.55, downLimit: 2, upLimit: 1.5, dailyUsedGB: 0.42, dailyLimitGB: 0, monthlyUsedGB: 8.9, monthlyLimitGB: 15, autoAction: 'notify', pausedUntil: 0 },
+            { id: 'dev-9', name: 'Unknown (Android-9F2A)', type: 'unknown', group: 'quarantine', ip: '192.168.1.78', mac: '2A:9F:3B:77:88:11', conn: '2.4GHz', online: true, status: 'pending', protected: false, vip: false, downMbps: 0, upMbps: 0, downLimit: 0, upLimit: 0, dailyUsedGB: 0.03, dailyLimitGB: 0, monthlyUsedGB: 0.03, monthlyLimitGB: 0, autoAction: 'disconnect', pausedUntil: 0 },
+            { id: 'dev-10', name: 'Office Desktop PC', type: 'desktop', group: 'family', ip: '192.168.1.19', mac: '00:1A:2B:3C:4D:19', conn: 'LAN', online: false, status: 'offline', protected: false, vip: false, downMbps: 0, upMbps: 0, downLimit: 15, upLimit: 3, dailyUsedGB: 0.8, dailyLimitGB: 0, monthlyUsedGB: 12.1, monthlyLimitGB: 40, autoAction: 'notify', pausedUntil: 0 }
+          ],
+          schedules: [
+            { id: 'sch-1', name: 'Kids Bedtime / نوم الأطفال', targetId: 'kids', action: 'disconnect', start: '23:00', end: '07:00', enabled: true, limitMbps: 0 },
+            { id: 'sch-2', name: 'Study Hours / وقت المذاكرة', targetId: 'kids', action: 'throttle', start: '16:00', end: '19:00', enabled: true, limitMbps: 2 }
+          ],
+          speedHistory: [
+            { time: '22:10', down: 27.4, up: 2.6, ping: 24 },
+            { time: '01:15', down: 28.9, up: 2.8, ping: 19 },
+            { time: '06:00', down: 26.2, up: 2.5, ping: 22 }
+          ],
+          dailyUsage: [
+            { day: '14', gb: 6.2 }, { day: '15', gb: 8.5 }, { day: '16', gb: 7.4 }, { day: '17', gb: 11.2 },
+            { day: '18', gb: 9.8 }, { day: '19', gb: 6.9 }, { day: '20', gb: 10.4 }, { day: '21', gb: 12.1 },
+            { day: '22', gb: 7.8 }, { day: '23', gb: 8.9 }, { day: '24', gb: 13.4 }, { day: '25', gb: 11.6 }, { day: '26', gb: 18.2 }
+          ],
+          alerts: [
+            { id: 'al-1', severity: 'error', title: 'New device quarantined / جهاز جديد', detail: 'Android-9F2A (192.168.1.78)', time: '6m', read: false },
+            { id: 'al-2', severity: 'warning', title: 'Smart TV >80% quota', detail: '67.8 / 80 GB used', time: '24m', read: false }
+          ],
+          auditLog: [
+            { time: '06:42', actor: 'System', action: 'Quarantined new device', target: 'Android-9F2A' },
+            { time: '05:59', actor: 'Quota Engine', action: 'Auto-throttle 0.5 Mbps', target: 'Karim Phone' }
+          ],
+          liveSamples: []
+        };
+      }
+
+      let state = (() => {
+        try {
+          const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (s && s.devices && s.settings && s.admin) return s;
+        } catch (e) {}
+        return createDefaultState();
+      })();
+
+      if (!state.liveSamples || state.liveSamples.length < 15) {
+        state.liveSamples = Array.from({ length: 26 }, (_, i) => ({
+          down: +(21 + Math.sin(i * 0.45) * 4 + Math.random() * 2).toFixed(1),
+          up: +(2.2 + Math.cos(i * 0.35) * 0.7 + Math.random() * 0.3).toFixed(2),
+          ping: Math.round(18 + Math.random() * 8)
+        }));
+      }
+
+      const saveState = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, liveSamples: state.liveSamples.slice(-28) })); } catch (e) {} };
+      const T = () => I18N[state.lang] || I18N.ar;
+      const syncDir = () => {
+        document.documentElement.setAttribute('lang', state.lang);
+        document.documentElement.setAttribute('dir', state.lang === 'ar' ? 'rtl' : 'ltr');
+      };
+      syncDir();
+
+      let isUnlocked = false;
+      let activeTab = 'overview';
+      let searchQuery = '';
+      let deviceFilter = 'all';
+      let selectedDeviceId = null;
+      let showAddDeviceModal = false;
+      let showScheduleModal = false;
+      let showGuestPass = false;
+      let diagResults = null;
+      let speedTestState = { running: false, progress: 0, down: 0, up: 0, ping: 0 };
+
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      const fmtGB = (n) => `${Number(n || 0).toFixed(n >= 10 ? 1 : 2)} GB`;
+      const cssVar = (name, fb) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fb;
+
+      function toast(msg, kind = 'info') {
+        const root = document.getElementById('toast-root');
+        if (!root) return;
+        const el = document.createElement('div');
+        const cls = kind === 'error' ? 'badge-err' : kind === 'success' ? 'badge-ok' : kind === 'warning' ? 'badge-warn' : 'badge-info';
+        el.className = `surface-card px-3.5 py-2.5 text-xs font-semibold ${cls}`;
+        el.style.background = 'var(--card)';
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+
+      function addLog(action, target, actor = 'Admin') {
+        const d = new Date();
+        state.auditLog.unshift({ time: `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, actor, action, target });
+        state.auditLog = state.auditLog.slice(0, 60);
+      }
+
+      function calcTotals() {
+        let totalMonthGB = 0, onlineCount = 0, blockedCount = 0, pendingCount = 0, throttledCount = 0;
+        for (const d of state.devices) {
+          totalMonthGB += Number(d.monthlyUsedGB || 0);
+          if (d.status === 'pending') pendingCount++;
+          if (d.status === 'blocked' || d.status === 'paused') blockedCount++;
+          if (d.status === 'throttled') throttledCount++;
+          if (d.online && !['blocked', 'paused', 'pending'].includes(d.status)) onlineCount++;
+        }
+        const pkg = Math.max(1, Number(state.settings.packageGB || 250));
+        const pct = Math.min(100, (totalMonthGB / pkg) * 100);
+        const daysElapsed = Math.max(1, Number(state.settings.daysElapsedInCycle || 25));
+        const daysTotal = Math.max(daysElapsed, Number(state.settings.daysInCycle || 30));
+        const daysLeft = Math.max(0, daysTotal - daysElapsed);
+        const dailyAvg = totalMonthGB / daysElapsed;
+        const projectedGB = dailyAvg * daysTotal;
+        const allowedDailyGB = daysLeft > 0 ? Math.max(0, (pkg - totalMonthGB) / daysLeft) : 0;
+        const unreadAlerts = state.alerts.filter(a => !a.read).length;
+        return { totalMonthGB, onlineCount, blockedCount, pendingCount, throttledCount, pkg, pct, daysLeft, dailyAvg, projectedGB, allowedDailyGB, unreadAlerts };
+      }
+
+      function statusBadge(d) {
+        const s = T().status;
+        if (d.status === 'pending') return `<span class="badge-err px-2 py-0.5 rounded-full text-xs font-semibold">${s.pending}</span>`;
+        if (d.status === 'blocked') return `<span class="badge-err px-2 py-0.5 rounded-full text-xs font-semibold">${s.blocked}</span>`;
+        if (d.status === 'paused') return `<span class="badge-warn px-2 py-0.5 rounded-full text-xs font-semibold">${s.paused}</span>`;
+        if (d.status === 'throttled') return `<span class="badge-warn px-2 py-0.5 rounded-full text-xs font-semibold">${s.throttled}</span>`;
+        if (!d.online) return `<span class="badge-muted px-2 py-0.5 rounded-full text-xs font-semibold">${s.offline}</span>`;
+        return `<span class="badge-ok px-2 py-0.5 rounded-full text-xs font-semibold">${s.active}</span>`;
+      }
+
+      function drawLiveChart() {
+        const canvas = document.getElementById('live-speed-canvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(260, Math.floor(rect.width)), h = Math.max(150, Math.floor(rect.height));
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+        const cDown = cssVar('--chart-1', '#0284c7'), cUp = cssVar('--chart-2', '#0f9d76');
+        const cGrid = cssVar('--border', '#cbd5e1'), cMuted = cssVar('--muted-foreground', '#64748b');
+        ctx.clearRect(0, 0, w, h);
+        const padL = 36, padR = 12, padT = 14, padB = 24, cw = w - padL - padR, ch = h - padT - padB;
+        const s = state.liveSamples;
+        const maxV = Math.max(10, state.settings.contractedDownMbps, ...s.map(x => x.down)) * 1.08;
+        ctx.font = '12px system-ui, sans-serif'; ctx.strokeStyle = cGrid; ctx.fillStyle = cMuted;
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + (ch * i) / 3;
+          ctx.beginPath(); ctx.setLineDash([3, 4]); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillText(String(Math.round(maxV * (1 - i / 3))), 4, y + 4);
+        }
+        const drawS = (k, c, a) => {
+          if (s.length < 2) return;
+          ctx.beginPath();
+          s.forEach((p, i) => {
+            const x = padL + (cw * i) / (s.length - 1), y = padT + ch - (Math.min(maxV, p[k]) / maxV) * ch;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = c; ctx.lineWidth = 2.2; ctx.stroke();
+          ctx.lineTo(padL + cw, padT + ch); ctx.lineTo(padL, padT + ch); ctx.closePath();
+          ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1;
+        };
+        drawS('down', cDown, 0.14); drawS('up', cUp, 0.12);
+        ctx.textAlign = 'center'; ctx.fillText(T().oldest, padL + 28, h - 6); ctx.fillText(T().now, w - padR - 14, h - 6);
+      }
+
+      function drawDailyChart() {
+        const canvas = document.getElementById('daily-usage-canvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(260, Math.floor(rect.width)), h = Math.max(170, Math.floor(rect.height));
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+        const cBar = cssVar('--chart-1', '#0284c7'), cWarn = cssVar('--warning', '#d97706');
+        const cGrid = cssVar('--border', '#cbd5e1'), cMuted = cssVar('--muted-foreground', '#64748b');
+        const data = state.dailyUsage, padL = 36, padR = 12, padT = 16, padB = 26, cw = w - padL - padR, ch = h - padT - padB;
+        const avg = state.settings.packageGB / Math.max(1, state.settings.daysInCycle);
+        const maxV = Math.max(avg * 1.4, ...data.map(d => d.gb)) * 1.1;
+        ctx.font = '12px system-ui, sans-serif'; ctx.strokeStyle = cGrid; ctx.fillStyle = cMuted;
+        for (let i = 0; i <= 2; i++) {
+          const y = padT + (ch * i) / 2;
+          ctx.beginPath(); ctx.setLineDash([3, 4]); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillText(Math.round(maxV * (1 - i / 2)) + 'G', 2, y + 4);
+        }
+        const yA = padT + ch - (avg / maxV) * ch;
+        ctx.strokeStyle = cWarn; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(padL, yA); ctx.lineTo(w - padR, yA); ctx.stroke(); ctx.setLineDash([]);
+        const slot = cw / data.length, bw = Math.max(8, Math.min(26, slot * 0.62));
+        data.forEach((d, i) => {
+          const x = padL + i * slot + (slot - bw) / 2, bh = Math.max(4, (d.gb / maxV) * ch), y = padT + ch - bh;
+          ctx.fillStyle = d.gb > avg * 1.25 ? cWarn : cBar;
+          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, [5, 5, 0, 0]); else ctx.rect(x, y, bw, bh); ctx.fill();
+          ctx.fillStyle = cMuted; ctx.textAlign = 'center'; ctx.fillText(d.day, x + bw / 2, h - 8);
+        });
+      }
+
+      function renderLockScreen() {
+        const tr = T();
+        return `
+          <div class="min-h-screen flex items-center justify-center p-4" style="background: var(--background);">
+            <div class="surface-card w-full max-w-md p-6 sm:p-7 space-y-5">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary);">${icons.shield}</div>
+                  <div>
+                    <h1 class="text-lg font-bold">${tr.lockTitle}</h1>
+                    <p class="text-xs text-[var(--muted-foreground)]">${tr.lockSub}</p>
+                  </div>
+                </div>
+                <button id="lock-lang-btn" class="btn btn-ghost text-xs py-1.5 px-2.5">${tr.langBtn}</button>
+              </div>
+              <div class="surface-subtle p-3 text-xs text-[var(--muted-foreground)]">
+                ${tr.lockHint} <code class="ltr-num font-mono font-bold px-1.5 py-0.5 rounded" style="background:var(--card); border:1px solid var(--border);">admin1234</code>
+              </div>
+              <form id="login-form" class="space-y-3">
+                <div><label class="block text-xs font-semibold mb-1">${tr.adminAccount}</label><input value="${tr.adminSole}" disabled class="input-field opacity-75" /></div>
+                <div><label class="block text-xs font-semibold mb-1">${tr.passLabel}</label><input id="pass-in" type="password" class="input-field" placeholder="••••••••" /></div>
+                <div id="login-err" class="text-xs font-semibold hidden" style="color:var(--error);"></div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <button type="submit" class="btn btn-primary flex-1 py-2.5">${icons.unlock}${tr.enterBtn}</button>
+                  <button type="button" id="demo-enter" class="btn btn-ghost py-2.5">${tr.quickDemo}</button>
+                </div>
+              </form>
+              <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span>${tr.bruteHint}</span>
+                <span class="ltr-num">${esc(state.settings.gatewayIp)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderOverview(t) {
+        const tr = T();
+        const latest = state.liveSamples[state.liveSamples.length - 1] || { down: 0, up: 0, ping: 0 };
+        const top = [...state.devices].sort((a, b) => b.monthlyUsedGB - a.monthlyUsedGB).slice(0, 5);
+        const tips = [];
+        if (t.pendingCount > 0) tips.push(tr.pendingAlert(t.pendingCount));
+        if (t.projectedGB > t.pkg) tips.push(state.lang === 'ar'
+          ? `بالمعدل الحالي (${t.dailyAvg.toFixed(1)} GB/يوم)، الباقة قد تعجز بـ ${(t.projectedGB - t.pkg).toFixed(1)} GB.`
+          : `At ${t.dailyAvg.toFixed(1)} GB/day you may exceed plan by ${(t.projectedGB - t.pkg).toFixed(1)} GB.`);
+        if (!tips.length) tips.push(state.lang === 'ar' ? 'استهلاك الشبكة متوازن وسليم.' : 'Network usage is healthy and balanced.');
+
+        return `
+          <div class="space-y-4">
+            ${t.pendingCount > 0 ? `
+              <div class="surface-card p-3.5 flex flex-wrap items-center justify-between gap-2" style="background: color-mix(in srgb, var(--error) 8%, var(--card)); border-color: color-mix(in srgb, var(--error) 35%, var(--border));">
+                <span class="text-xs sm:text-sm font-semibold">${esc(tr.pendingAlert(t.pendingCount))}</span>
+                <button class="btn btn-danger text-xs" data-go-filter="pending">${tr.reviewNew}</button>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="surface-card p-4 space-y-1">
+                <div class="text-xs text-[var(--muted-foreground)]">${tr.dlLive}</div>
+                <div class="text-2xl font-bold ltr-num"><span id="live-down">${latest.down.toFixed(1)}</span> <small class="text-xs font-normal text-[var(--muted-foreground)]">Mbps</small></div>
+                <div class="text-xs text-[var(--muted-foreground)]">${tr.of} <span class="ltr-num">${state.settings.contractedDownMbps} Mbps</span></div>
+              </div>
+              <div class="surface-card p-4 space-y-1">
+                <div class="text-xs text-[var(--muted-foreground)]">${tr.ulLive}</div>
+                <div class="text-2xl font-bold ltr-num"><span id="live-up">${latest.up.toFixed(2)}</span> <small class="text-xs font-normal text-[var(--muted-foreground)]">Mbps</small></div>
+                <div class="text-xs text-[var(--muted-foreground)]">Ping: <strong id="live-ping" class="ltr-num text-[var(--foreground)]">${latest.ping}</strong> ms</div>
+              </div>
+              <div class="surface-card p-4 space-y-1">
+                <div class="text-xs text-[var(--muted-foreground)]">${tr.connected}</div>
+                <div class="text-2xl font-bold tabular">${t.onlineCount} <small class="text-xs font-normal text-[var(--muted-foreground)]">/ ${state.devices.length}</small></div>
+                <div class="text-xs text-[var(--muted-foreground)]">${t.blockedCount} ${tr.blockedW} • ${t.throttledCount} ${tr.throttledW}</div>
+              </div>
+              <div class="surface-card p-4 space-y-1">
+                <div class="text-xs text-[var(--muted-foreground)]">${tr.quotaUsed}</div>
+                <div class="text-2xl font-bold tabular">${Math.round(t.pct)}%</div>
+                <div class="progress-track"><div class="progress-fill" style="width:${t.pct}%; background:${t.pct >= 85 ? 'var(--error)' : t.pct >= 65 ? 'var(--warning)' : 'var(--primary)'};"></div></div>
+                <div class="text-xs text-[var(--muted-foreground)] ltr-num">${t.totalMonthGB.toFixed(1)}/${t.pkg} GB</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="surface-card p-4 lg:col-span-2 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-sm font-bold">${tr.liveSpeedTitle}</h2>
+                  <div class="flex gap-2">
+                    <button id="btn-copy-sum" class="btn btn-ghost text-xs">${tr.copySummary}</button>
+                    <button id="btn-speedtest" class="btn btn-primary text-xs" ${speedTestState.running ? 'disabled' : ''}>${icons.gauge}${speedTestState.running ? tr.testing : tr.runSpeedtest}</button>
+                  </div>
+                </div>
+                ${speedTestState.running || speedTestState.progress === 100 ? `
+                  <div class="surface-subtle p-2.5 space-y-1.5 text-xs">
+                    <div class="flex justify-between"><span class="font-semibold">${speedTestState.down}↓ / ${speedTestState.up}↑ Mbps • ${speedTestState.ping}ms</span><span class="ltr-num">${speedTestState.progress}%</span></div>
+                    <div class="progress-track"><div class="progress-fill" style="width:${speedTestState.progress}%; background:var(--primary);"></div></div>
+                  </div>
+                ` : ''}
+                <div class="w-full" style="height: 195px;"><canvas id="live-speed-canvas" class="w-full h-full block"></canvas></div>
+                <div class="flex flex-wrap gap-4 text-xs text-[var(--muted-foreground)]">
+                  <span>● ${tr.dlSeries}</span><span>● ${tr.ulSeries}</span>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                <div class="surface-card p-4 space-y-3">
+                  <h2 class="text-sm font-bold">${tr.quickScenes}</h2>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${Object.entries(tr.scenes).map(([id, lbl]) => `
+                      <button data-scene="${id}" class="btn text-xs py-2 ${state.settings.activeScene === id ? (id === 'pause_all' ? 'btn-danger' : 'btn-primary') : 'btn-ghost'} ${id === 'pause_all' ? 'col-span-2' : ''}">${lbl}</button>
+                    `).join('')}
+                  </div>
+                  <p class="text-xs text-[var(--muted-foreground)]">${tr.activeScene}: <strong class="text-[var(--foreground)]">${tr.scenes[state.settings.activeScene]}</strong></p>
+                </div>
+                <div class="surface-card p-4 space-y-2">
+                  <h2 class="text-sm font-bold">${tr.forecast}</h2>
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="surface-subtle p-2.5"><div class="text-[var(--muted-foreground)]">${tr.daysLeft}</div><strong class="tabular">${t.daysLeft} ${tr.days}</strong></div>
+                    <div class="surface-subtle p-2.5"><div class="text-[var(--muted-foreground)]">${tr.dailyAllow}</div><strong class="ltr-num">${t.allowedDailyGB.toFixed(1)} GB</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="surface-card p-4 space-y-3">
+                <div class="flex items-center justify-between"><h2 class="text-sm font-bold">${tr.top5}</h2><button class="btn btn-ghost text-xs py-1" data-tab="devices">${tr.manageAll}</button></div>
+                ${top.map(d => {
+                  const sh = t.totalMonthGB > 0 ? (d.monthlyUsedGB / t.totalMonthGB) * 100 : 0;
+                  return `<div class="space-y-1 cursor-pointer" data-open-device="${d.id}"><div class="flex justify-between text-xs"><strong>${esc(d.name)}</strong><span class="ltr-num">${fmtGB(d.monthlyUsedGB)} (${Math.round(sh)}%)</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.max(3, sh)}%; background:${sh > 28 ? 'var(--warning)' : 'var(--chart-1)'};"></div></div></div>`;
+                }).join('')}
+              </div>
+              <div class="surface-card p-4 space-y-2.5">
+                <h2 class="text-sm font-bold">${tr.advisor}</h2>
+                ${tips.map(x => `<div class="surface-subtle p-3 text-xs">${esc(x)}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDevices() {
+        const tr = T();
+        const filtered = state.devices.filter(d => {
+          const q = searchQuery.trim().toLowerCase();
+          if (q && !(`${d.name} ${d.ip} ${d.mac}`.toLowerCase().includes(q))) return false;
+          if (deviceFilter === 'online') return d.online && !['blocked', 'paused', 'pending'].includes(d.status);
+          if (deviceFilter === 'pending') return d.status === 'pending';
+          if (deviceFilter === 'blocked') return ['blocked', 'paused'].includes(d.status);
+          if (deviceFilter === 'throttled') return d.status === 'throttled' || d.downLimit > 0;
+          return true;
+        });
+
+        return `
+          <div class="space-y-4">
+            <div class="surface-card p-3.5 space-y-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="dev-search" class="input-field flex-1 min-w-[180px]" placeholder="${tr.searchPh}" value="${esc(searchQuery)}" />
+                <button id="btn-add-dev" class="btn btn-primary text-xs">${icons.plus}${tr.addDev}</button>
+                <button id="btn-reset-all" class="btn btn-ghost text-xs">${tr.resetAll}</button>
+                <button id="btn-export-csv" class="btn btn-ghost text-xs">${tr.exportCsv}</button>
+              </div>
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                ${Object.entries(tr.filters).map(([k, v]) => `<button data-filter="${k}" class="btn text-xs py-1.5 ${deviceFilter === k ? 'btn-primary' : 'btn-ghost'}">${v}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="surface-card p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-xs sm:text-sm">${tr.groupPolicy}</strong>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="gp-grp" class="input-field w-auto py-1.5 text-xs">
+                  ${['kids', 'guest', 'family', 'gaming', 'iot'].map(g => `<option value="${g}">${tr.groups[g]}</option>`).join('')}
+                </select>
+                <input id="gp-dl" type="number" min="0" step="0.5" value="5" class="input-field w-20 py-1.5 text-xs ltr-num" placeholder="Mbps" />
+                <input id="gp-gb" type="number" min="0" step="0.5" value="2" class="input-field w-20 py-1.5 text-xs ltr-num" placeholder="GB/d" />
+                <button id="btn-apply-gp" class="btn btn-ghost text-xs py-1.5">${tr.apply}</button>
+              </div>
+            </div>
+
+            <div class="hidden md:block surface-card overflow-x-auto">
+              <table class="w-full border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                    <th class="p-3">${tr.thDev}</th><th class="p-3">${tr.thAddr}</th><th class="p-3">${tr.thSt}</th><th class="p-3">${tr.thSpd}</th><th class="p-3">${tr.thUse}</th><th class="p-3">${tr.thAct}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)]">
+                  ${filtered.map(d => `
+                    <tr class="row-hover">
+                      <td class="p-3"><strong class="text-sm">${esc(d.name)}</strong><div class="text-xs text-[var(--muted-foreground)]">${tr.types[d.type] || d.type} • ${tr.groups[d.group] || d.group}</div></td>
+                      <td class="p-3 text-xs font-mono ltr-num">${esc(d.ip)}<div class="text-[var(--muted-foreground)]">${esc(d.conn)} • ${esc(d.mac)}</div></td>
+                      <td class="p-3">${statusBadge(d)}</td>
+                      <td class="p-3 text-xs"><div class="ltr-num font-semibold">${d.downMbps.toFixed(1)}↓ / ${d.upMbps.toFixed(2)}↑ Mbps</div><div class="text-[var(--muted-foreground)]">${d.downLimit > 0 ? `${d.downLimit} Mbps` : tr.unlimited}</div></td>
+                      <td class="p-3 text-xs min-w-[155px]"><div class="ltr-num">${fmtGB(d.monthlyUsedGB)} / ${tr.today} ${fmtGB(d.dailyUsedGB)}</div>${d.monthlyLimitGB > 0 ? `<div class="progress-track mt-1"><div class="progress-fill" style="width:${Math.min(100, (d.monthlyUsedGB / d.monthlyLimitGB) * 100)}%; background:var(--primary);"></div></div>` : ''}</td>
+                      <td class="p-3"><div class="flex gap-1.5">
+                        ${d.status === 'pending'
+                          ? `<button class="btn btn-success text-xs py-1 px-2" data-approve="${d.id}">${tr.allow}</button><button class="btn btn-danger text-xs py-1 px-2" data-block="${d.id}">${tr.block}</button>`
+                          : !d.protected ? `<button class="btn ${(d.status === 'blocked' || d.status === 'paused') ? 'btn-success' : 'btn-danger'} text-xs py-1 px-2" data-block="${d.id}">${(d.status === 'blocked' || d.status === 'paused') ? tr.resume : tr.pause}</button>` : ''}
+                        <button class="btn btn-ghost text-xs py-1 px-2" data-open-device="${d.id}">${tr.limits}</button>
+                      </div></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="md:hidden space-y-3">
+              ${filtered.map(d => `
+                <div class="surface-card p-3.5 space-y-2.5">
+                  <div class="flex justify-between gap-2"><div><strong class="text-sm">${esc(d.name)}</strong><div class="text-xs text-[var(--muted-foreground)] ltr-num font-mono">${esc(d.ip)} • ${esc(d.conn)}</div></div>${statusBadge(d)}</div>
+                  <div class="surface-subtle p-2 flex justify-between text-xs"><span class="ltr-num">${d.downMbps.toFixed(1)}↓ / ${d.downLimit || '∞'}M</span><span class="ltr-num">${fmtGB(d.monthlyUsedGB)}</span></div>
+                  <div class="flex gap-2">
+                    ${!d.protected ? `<button class="btn ${(d.status === 'blocked' || d.status === 'paused') ? 'btn-success' : 'btn-danger'} flex-1 text-xs" data-block="${d.id}">${(d.status === 'blocked' || d.status === 'paused') ? tr.resume : tr.pause}</button>` : ''}
+                    <button class="btn btn-ghost flex-1 text-xs" data-open-device="${d.id}">${tr.limits}</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAnalytics(t) {
+        const tr = T();
+        const grpMap = {};
+        state.devices.forEach(d => { grpMap[d.group] = (grpMap[d.group] || 0) + d.monthlyUsedGB; });
+        const grps = Object.entries(grpMap).sort((a, b) => b[1] - a[1]);
+        return `
+          <div class="space-y-4">
+            <div class="surface-card p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-bold">${tr.pkgTitle}</h2>
+                <div class="flex flex-wrap gap-2">
+                  <button id="btn-export-csv2" class="btn btn-ghost text-xs">${tr.exportCsv}</button>
+                  <button id="btn-backup-json" class="btn btn-ghost text-xs">${tr.backupJson}</button>
+                  <label class="btn btn-ghost text-xs cursor-pointer">${tr.restoreJson}<input id="restore-in" type="file" accept=".json" class="hidden" /></label>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.ispName}</label><input id="p-isp" class="input-field" value="${esc(state.settings.ispName)}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.pkgGb}</label><input id="p-gb" type="number" class="input-field ltr-num" value="${state.settings.packageGB}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.contractDown}</label><input id="p-dl" type="number" class="input-field ltr-num" value="${state.settings.contractedDownMbps}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.cycleDay}</label><input id="p-day" type="number" min="1" max="30" class="input-field ltr-num" value="${state.settings.daysElapsedInCycle}" /></div>
+              </div>
+              <div class="flex justify-end"><button id="btn-save-pkg" class="btn btn-primary text-xs">${tr.savePkg}</button></div>
+            </div>
+
+            <div class="surface-card p-4 space-y-2">
+              <h2 class="text-sm font-bold">${tr.dailyChart}</h2>
+              <div class="w-full" style="height:205px;"><canvas id="daily-usage-canvas" class="w-full h-full block"></canvas></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="surface-card p-4 space-y-2.5">
+                <h2 class="text-sm font-bold">${tr.byGroup}</h2>
+                ${grps.map(([g, gb]) => `<div><div class="flex justify-between text-xs mb-1"><strong>${tr.groups[g] || g}</strong><span class="ltr-num">${fmtGB(gb)}</span></div><div class="progress-track"><div class="progress-fill" style="width:${t.totalMonthGB > 0 ? Math.max(4, (gb / t.totalMonthGB) * 100) : 0}%; background:var(--chart-1);"></div></div></div>`).join('')}
+              </div>
+              <div class="surface-card p-4 space-y-2.5">
+                <h2 class="text-sm font-bold">${tr.speedHist}</h2>
+                <table class="w-full text-xs">
+                  <thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]"><th class="py-1.5">${tr.time}</th><th>${tr.dl}</th><th>${tr.ul}</th><th>Ping</th></tr></thead>
+                  <tbody class="divide-y divide-[var(--border)]">${state.speedHistory.slice(0, 6).map(x => `<tr><td class="py-1.5 ltr-num">${esc(x.time)}</td><td class="ltr-num font-bold">${x.down}M</td><td class="ltr-num">${x.up}M</td><td class="ltr-num">${x.ping}ms</td></tr>`).join('')}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSchedules() {
+        const tr = T();
+        return `
+          <div class="space-y-4">
+            <div class="surface-card p-4 space-y-3">
+              <div class="flex justify-between items-center"><h2 class="text-sm font-bold">${tr.schedTitle}</h2><button id="btn-add-sch" class="btn btn-primary text-xs">${icons.plus}${tr.addSched}</button></div>
+              <div class="space-y-2">
+                ${state.schedules.map(s => `
+                  <div class="surface-subtle p-3 flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                      <strong class="text-sm">${esc(s.name)}</strong>
+                      <span class="${s.action === 'disconnect' ? 'badge-err' : 'badge-warn'} px-2 py-0.5 rounded-full text-xs font-semibold ms-1">${s.action === 'disconnect' ? tr.fullCut : `${tr.cap} ${s.limitMbps}M`}</span>
+                      <div class="text-xs text-[var(--muted-foreground)]">${tr.groups[s.targetId] || s.targetId} • <span class="ltr-num">${s.start} → ${s.end}</span></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button class="switch-btn" role="switch" aria-checked="${s.enabled}" data-tog-sch="${s.id}"><span class="switch-knob"></span></button>
+                      <button class="btn btn-ghost text-xs py-1 px-2" data-del-sch="${s.id}">${tr.del}</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="surface-card p-4 space-y-2">
+                <h2 class="text-sm font-bold">${tr.secPol}</h2>
+                ${tr.pols.map(([k, title, desc]) => `
+                  <div class="flex justify-between items-center gap-3 py-2 border-b border-[var(--border)] last:border-b-0">
+                    <div><div class="text-xs font-bold">${title}</div><div class="text-xs text-[var(--muted-foreground)]">${desc}</div></div>
+                    <button class="switch-btn" role="switch" aria-checked="${state.settings[k]}" data-tog-set="${k}"><span class="switch-knob"></span></button>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="surface-card p-4 space-y-3">
+                <h2 class="text-sm font-bold">${tr.adminSec}</h2>
+                <form id="pw-form" class="space-y-2">
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.curPass}</label><input id="cur-pw" type="password" class="input-field" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.newPass}</label><input id="new-pw" type="password" class="input-field" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.lockMin}</label><input id="lock-m" type="number" min="1" max="120" value="${state.admin.autoLockMinutes}" class="input-field ltr-num" /></div>
+                  <button type="submit" class="btn btn-primary text-xs w-full">${tr.saveSec}</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="surface-card p-4 space-y-2.5">
+              <div class="flex justify-between items-center"><h2 class="text-sm font-bold">${tr.sessionsTitle} (${state.sessions.length})</h2><button id="btn-revoke-sess" class="btn btn-danger text-xs">${tr.revokeOthers}</button></div>
+              ${state.sessions.map(ss => `<div class="surface-subtle p-2.5 flex justify-between text-xs"><div><strong class="ltr-num font-mono">${ss.ip}</strong> ${ss.current ? `<span class="badge-ok px-1.5 rounded">${tr.current}</span>` : ''}</div><span class="text-[var(--muted-foreground)]">${ss.lastActive}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRouter() {
+        const tr = T();
+        return `
+          <div class="space-y-4">
+            <div class="surface-card p-4 space-y-3">
+              <div class="flex justify-between items-center"><h2 class="text-sm font-bold">${tr.routerTitle}</h2><span class="badge-warn px-2 py-0.5 rounded-full text-xs font-semibold">${tr.demoBadge}</span></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.adapter}</label>
+                  <select id="r-ad" class="input-field">
+                    <option value="demo" ${state.settings.routerAdapter === 'demo' ? 'selected' : ''}>Demo Simulation</option>
+                    <option value="lan_scan" ${state.settings.routerAdapter === 'lan_scan' ? 'selected' : ''}>LAN Scan (ARP)</option>
+                    <option value="openwrt" ${state.settings.routerAdapter === 'openwrt' ? 'selected' : ''}>OpenWrt (ubus)</option>
+                    <option value="mikrotik" ${state.settings.routerAdapter === 'mikrotik' ? 'selected' : ''}>MikroTik REST v7</option>
+                    <option value="we_huawei" ${state.settings.routerAdapter === 'we_huawei' ? 'selected' : ''}>WE / Huawei</option>
+                    <option value="zte" ${state.settings.routerAdapter === 'zte' ? 'selected' : ''}>ZTE ZXHN</option>
+                    <option value="tplink" ${state.settings.routerAdapter === 'tplink' ? 'selected' : ''}>TP-Link</option>
+                  </select>
+                </div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">Gateway IP</label><input id="r-gw" class="input-field ltr-num font-mono" value="${esc(state.settings.gatewayIp)}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.dnsProf}</label>
+                  <select id="r-dnsp" class="input-field">
+                    ${Object.entries(tr.dnsLabels).map(([k, v]) => `<option value="${k}" ${state.settings.dnsProfile === k ? 'selected' : ''}>${v}</option>`).join('')}
+                  </select>
+                </div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.dnsSrv}</label><input id="r-dns" class="input-field ltr-num font-mono" value="${esc(state.settings.dnsServer)}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.guestSsid}</label><input id="r-gs" class="input-field ltr-num" value="${esc(state.settings.guestSsid)}" /></div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.guestPass}</label><input id="r-gp" type="${showGuestPass ? 'text' : 'password'}" class="input-field ltr-num" value="${esc(state.settings.guestPass)}" /></div>
+              </div>
+              <div class="flex flex-wrap justify-between gap-2">
+                <div class="flex flex-wrap gap-2">
+                  <button id="btn-reboot" class="btn btn-danger text-xs">${tr.reboot}</button>
+                  <button id="btn-tog-gp" class="btn btn-ghost text-xs">${showGuestPass ? tr.hide : tr.show}</button>
+                  <button id="btn-copy-gp" class="btn btn-ghost text-xs">${tr.copyGuest}</button>
+                </div>
+                <div class="flex gap-2">
+                  <button id="btn-reset-demo" class="btn btn-ghost text-xs">${tr.resetDemo}</button>
+                  <button id="btn-save-r" class="btn btn-primary text-xs">${tr.save}</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="surface-card p-4 space-y-3">
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <div><h2 class="text-sm font-bold">${tr.diagTitle}</h2><p class="text-xs text-[var(--muted-foreground)]">${tr.diagDesc}</p></div>
+                <button id="btn-run-diag" class="btn btn-primary text-xs">${tr.runDiag}</button>
+              </div>
+              ${diagResults ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${diagResults.map(c => `<div class="surface-subtle p-2.5 flex justify-between items-center text-xs"><div><strong class="ltr-num font-mono">${c.target}</strong><div class="text-[var(--muted-foreground)]">${c.role}</div></div><span class="badge-ok px-2 py-0.5 rounded-full ltr-num font-semibold">${c.ms} ms</span></div>`).join('')}</div>` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="surface-card p-4 space-y-2">
+                <div class="flex justify-between items-center"><h2 class="text-sm font-bold">${tr.alertsTitle}</h2><button id="btn-read-al" class="btn btn-ghost text-xs py-1">${tr.markRead}</button></div>
+                ${state.alerts.map(a => `<div class="surface-subtle p-2.5 text-xs ${a.read ? 'opacity-65' : ''}"><div class="flex justify-between"><strong style="color:${a.severity === 'error' ? 'var(--error)' : 'var(--warning)'};">${esc(a.title)}</strong><span>${a.time}</span></div><div class="text-[var(--muted-foreground)]">${esc(a.detail)}</div></div>`).join('')}
+              </div>
+              <div class="surface-card p-4 space-y-2">
+                <h2 class="text-sm font-bold">${tr.logsTitle}</h2>
+                <div class="space-y-1.5 max-h-[260px] overflow-y-auto">${state.auditLog.map(l => `<div class="surface-subtle p-2 flex justify-between text-xs"><div><strong>${esc(l.action)}</strong><div class="text-[var(--muted-foreground)]">${esc(l.actor)} • ${esc(l.target)}</div></div><span class="ltr-num">${l.time}</span></div>`).join('')}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDrawer() {
+        if (!selectedDeviceId) return '';
+        const tr = T();
+        const d = state.devices.find(x => x.id === selectedDeviceId);
+        if (!d) return '';
+        return `
+          <div class="drawer-backdrop" id="dr-bg">
+            <div class="drawer-panel space-y-3.5">
+              <div class="flex justify-between items-start pb-2.5 border-b border-[var(--border)]">
+                <div><h2 class="text-base font-bold">${esc(d.name)}</h2><div class="text-xs text-[var(--muted-foreground)] ltr-num font-mono">${d.ip} • ${d.mac}</div></div>
+                <button id="dr-close" class="btn btn-ghost p-1.5">${icons.close}</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-copy-mac" class="btn btn-ghost text-xs" data-mac="${esc(d.mac)}">${tr.copyMac}</button>
+                <button id="btn-wol" class="btn btn-ghost text-xs">${tr.wol}</button>
+              </div>
+              ${!d.protected ? `
+                <div class="surface-subtle p-3 flex flex-wrap gap-2">
+                  ${['blocked', 'paused', 'pending'].includes(d.status)
+                    ? `<button class="btn btn-success flex-1 text-xs" data-block="${d.id}">${tr.resume}</button>`
+                    : `<button class="btn btn-warn flex-1 text-xs" data-p15="${d.id}">${tr.pause15}</button><button class="btn btn-warn flex-1 text-xs" data-p1h="${d.id}">${tr.pause1h}</button><button class="btn btn-danger flex-1 text-xs" data-block="${d.id}">${tr.block}</button>`}
+                </div>
+              ` : `<div class="badge-info p-2.5 rounded-lg text-xs">${tr.adminProt}</div>`}
+              <form id="dev-edit" class="space-y-2.5">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.name}</label><input name="name" class="input-field" value="${esc(d.name)}" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.grp}</label><select name="group" class="input-field">${Object.entries(tr.groups).map(([k, v]) => `<option value="${k}" ${d.group === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.dlLim}</label><input name="downLimit" type="number" step="0.5" min="0" class="input-field ltr-num" value="${d.downLimit}" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.ulLim}</label><input name="upLimit" type="number" step="0.5" min="0" class="input-field ltr-num" value="${d.upLimit}" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.dLim}</label><input name="dailyLimitGB" type="number" step="0.5" min="0" class="input-field ltr-num" value="${d.dailyLimitGB}" /></div>
+                  <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.mLim}</label><input name="monthlyLimitGB" type="number" step="1" min="0" class="input-field ltr-num" value="${d.monthlyLimitGB}" /></div>
+                </div>
+                <div><label class="block text-xs text-[var(--muted-foreground)] mb-1">${tr.onQuota}</label><select name="autoAction" class="input-field">${Object.entries(tr.actions).map(([k, v]) => `<option value="${k}" ${d.autoAction === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+                <div class="flex justify-between text-xs"><label><input type="checkbox" name="vip" ${d.vip ? 'checked' : ''} /> ${tr.vip}</label><label><input type="checkbox" name="protected" ${d.protected ? 'checked' : ''} /> ${tr.prot}</label></div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-primary flex-1 text-xs">${tr.saveDev}</button>
+                  <button type="button" id="btn-rst-one" class="btn btn-ghost text-xs">${tr.resetOne}</button>
+                  ${!d.protected ? `<button type="button" id="btn-del-dev" class="btn btn-danger text-xs">${tr.delDev}</button>` : ''}
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAddDevModal() {
+        if (!showAddDeviceModal) return '';
+        const tr = T();
+        return `
+          <div class="modal-backdrop" id="ad-bg"><div class="surface-card w-full max-w-md p-5 space-y-3">
+            <div class="flex justify-between items-center"><h3 class="text-sm font-bold">${tr.addDevTitle}</h3><button id="ad-close" class="btn btn-ghost p-1">${icons.close}</button></div>
+            <form id="ad-form" class="space-y-2.5">
+              <div><label class="block text-xs mb-1">${tr.name}</label><input name="name" required class="input-field" /></div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div><label class="block text-xs mb-1">IP</label><input name="ip" required placeholder="192.168.1.99" class="input-field ltr-num font-mono" /></div>
+                <div><label class="block text-xs mb-1">MAC</label><input name="mac" required placeholder="AA:BB:CC:DD:EE:FF" class="input-field ltr-num font-mono" /></div>
+                <div><label class="block text-xs mb-1">${tr.type}</label><select name="type" class="input-field">${Object.entries(tr.types).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+                <div><label class="block text-xs mb-1">${tr.grp}</label><select name="group" class="input-field">${Object.entries(tr.groups).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+                <div><label class="block text-xs mb-1">${tr.dlLim}</label><input name="downLimit" type="number" step="0.5" min="0" value="5" class="input-field ltr-num" /></div>
+                <div><label class="block text-xs mb-1">${tr.dLim}</label><input name="dailyLimitGB" type="number" step="0.5" min="0" value="2" class="input-field ltr-num" /></div>
+              </div>
+              <button type="submit" class="btn btn-primary w-full text-xs">${tr.save}</button>
+            </form>
+          </div></div>
+        `;
+      }
+
+      function renderSchModal() {
+        if (!showScheduleModal) return '';
+        const tr = T();
+        return `
+          <div class="modal-backdrop" id="sm-bg"><div class="surface-card w-full max-w-md p-5 space-y-3">
+            <div class="flex justify-between items-center"><h3 class="text-sm font-bold">${tr.addSched}</h3><button id="sm-close" class="btn btn-ghost p-1">${icons.close}</button></div>
+            <form id="sm-form" class="space-y-2.5">
+              <div><label class="block text-xs mb-1">${tr.name}</label><input name="name" required class="input-field" /></div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div><label class="block text-xs mb-1">${tr.grp}</label><select name="targetId" class="input-field"><option value="kids">${tr.groups.kids}</option><option value="guest">${tr.groups.guest}</option><option value="family">${tr.groups.family}</option></select></div>
+                <div><label class="block text-xs mb-1">${tr.action}</label><select name="action" class="input-field"><option value="disconnect">${tr.fullCut}</option><option value="throttle">${tr.cap} 2 Mbps</option></select></div>
+                <div><label class="block text-xs mb-1">${tr.from}</label><input name="start" type="time" value="23:00" class="input-field ltr-num" /></div>
+                <div><label class="block text-xs mb-1">${tr.to}</label><input name="end" type="time" value="07:00" class="input-field ltr-num" /></div>
+              </div>
+              <button type="submit" class="btn btn-primary w-full text-xs">${tr.save}</button>
+            </form>
+          </div></div>
+        `;
+      }
+
+      function render() {
+        const root = document.getElementById('app');
+        if (!isUnlocked) {
+          root.innerHTML = renderLockScreen();
+          const lb = document.getElementById('lock-lang-btn');
+          if (lb) lb.addEventListener('click', () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; syncDir(); saveState(); render(); });
+          const login = (val) => {
+            if (val === state.admin.passwordHash) { isUnlocked = true; render(); }
+            else { const e = document.getElementById('login-err'); e.classList.remove('hidden'); e.textContent = state.lang === 'ar' ? 'كلمة المرور غير صحيحة.' : 'Incorrect password.'; }
+          };
+          document.getElementById('login-form').addEventListener('submit', (e) => { e.preventDefault(); login(document.getElementById('pass-in').value); });
+          document.getElementById('demo-enter').addEventListener('click', () => login(state.admin.passwordHash));
+          return;
+        }
+
+        const tr = T();
+        const t = calcTotals();
+        const navItems = [
+          { id: 'overview', icon: icons.activity },
+          { id: 'devices', icon: icons.users, badge: t.pendingCount },
+          { id: 'analytics', icon: icons.pie },
+          { id: 'schedules', icon: icons.clock },
+          { id: 'router', icon: icons.router, badge: t.unreadAlerts }
+        ];
+        const body =
+          activeTab === 'overview' ? renderOverview(t) :
+          activeTab === 'devices' ? renderDevices() :
+          activeTab === 'analytics' ? renderAnalytics(t) :
+          activeTab === 'schedules' ? renderSchedules() : renderRouter();
+
+        root.innerHTML = `
+          <div class="min-h-screen flex flex-col lg:flex-row">
+            <aside class="hidden lg:flex flex-col w-60 shrink-0 sidebar-panel p-4 gap-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:color-mix(in srgb, var(--primary) 15%, transparent); color:var(--primary);">${icons.shield}</div>
+                <div><div class="font-bold text-sm">${tr.brand}</div><div class="text-xs text-[var(--muted-foreground)]">${tr.brandSub}</div></div>
+              </div>
+              <nav class="space-y-1 flex-1">
+                ${navItems.map(n => `<button class="nav-item ${activeTab === n.id ? 'active' : ''}" data-tab="${n.id}">${n.icon}<span class="flex-1">${tr.nav[n.id]}</span>${n.badge ? `<span class="badge-err px-1.5 rounded-full text-xs font-bold">${n.badge}</span>` : ''}</button>`).join('')}
+              </nav>
+              <button id="lock-side" class="btn btn-ghost text-xs w-full">${icons.lock}${tr.lockNow}</button>
+            </aside>
+            <div class="flex-1 min-w-0 flex flex-col">
+              <header class="sticky top-0 z-30 border-b border-[var(--border)] px-4 py-3 flex items-center justify-between gap-2" style="background:color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter:blur(8px);">
+                <div class="min-w-0">
+                  <h1 class="text-sm sm:text-base font-bold truncate">${tr.nav[activeTab]}</h1>
+                  <div class="text-xs text-[var(--muted-foreground)] truncate hidden sm:block">${tr.demoBanner}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="btn-lang" class="btn btn-ghost text-xs py-1.5 px-2.5">${tr.langBtn}</button>
+                  <button id="btn-bell" class="btn btn-ghost p-2">${icons.bell}</button>
+                  <button id="lock-top" class="btn btn-ghost text-xs py-1.5 px-2 lg:hidden">${icons.lock}</button>
+                </div>
+              </header>
+              <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2 border-b border-[var(--border)]" style="background:var(--sidebar);">
+                ${navItems.map(n => `<button class="btn text-xs py-1.5 px-3 ${activeTab === n.id ? 'btn-primary' : 'btn-ghost'}" data-tab="${n.id}">${tr.nav[n.id]}</button>`).join('')}
+              </div>
+              <main class="p-4 sm:p-5 max-w-6xl w-full mx-auto flex-1">${body}</main>
+            </div>
+          </div>
+          ${renderDrawer()}${renderAddDevModal()}${renderSchModal()}
+        `;
+
+        bindEvents();
+        if (activeTab === 'overview') drawLiveChart();
+        if (activeTab === 'analytics') drawDailyChart();
+      }
+
+      function exportCSV() {
+        const isEn = state.lang === 'en';
+        const header = isEn
+          ? ['Name', 'Group', 'IP', 'MAC', 'Status', 'Limit Mbps', 'Daily GB', 'Monthly GB']
+          : ['الاسم', 'المجموعة', 'IP', 'MAC', 'الحالة', 'الحد Mbps', 'اليوم GB', 'الشهر GB'];
+        const rows = state.devices.map(d => [d.name, d.group, d.ip, d.mac, d.status, d.downLimit || '∞', d.dailyUsedGB, d.monthlyUsedGB]);
+        const csv = '\uFEFF' + [header, ...rows].map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'netguard-report.csv'; a.click();
+        toast('CSV exported', 'success');
+      }
+
+      function bindEvents() {
+        const tr = T();
+        document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.tab; render(); }));
+        document.querySelectorAll('[data-go-filter]').forEach(b => b.addEventListener('click', () => { deviceFilter = b.dataset.goFilter; activeTab = 'devices'; render(); }));
+        document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { deviceFilter = b.dataset.filter; render(); }));
+        document.querySelectorAll('[data-open-device]').forEach(b => b.addEventListener('click', () => { selectedDeviceId = b.dataset.openDevice; render(); }));
+        const bl = document.getElementById('btn-lang'); if (bl) bl.addEventListener('click', () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; syncDir(); saveState(); render(); });
+        const bb = document.getElementById('btn-bell'); if (bb) bb.addEventListener('click', () => { activeTab = 'router'; render(); });
+        ['lock-side', 'lock-top'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('click', () => { isUnlocked = false; render(); }); });
+
+        document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => {
+          const sc = b.dataset.scene; state.settings.activeScene = sc;
+          if (sc === 'pause_all') state.devices.forEach(d => { if (!d.protected && !d.vip && d.online && d.status !== 'pending') { d.status = 'paused'; d.downMbps = 0; } });
+          if (sc === 'normal') state.devices.forEach(d => { if (d.status === 'paused') d.status = d.online ? 'active' : 'offline'; });
+          addLog(`Scene: ${sc}`, 'network'); saveState(); render(); toast(tr.scenes[sc], 'success');
+        }));
+
+        document.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', (e) => {
+          e.stopPropagation(); const d = state.devices.find(x => x.id === b.dataset.block); if (!d || d.protected) return;
+          if (['blocked', 'paused', 'pending'].includes(d.status)) { d.status = d.online ? 'active' : 'offline'; addLog('Resumed', d.name); }
+          else { d.status = 'blocked'; d.downMbps = 0; addLog('Blocked', d.name); }
+          saveState(); render();
+        }));
+        document.querySelectorAll('[data-p15]').forEach(b => b.addEventListener('click', () => { const d = state.devices.find(x => x.id === b.dataset.p15); if (d) { d.status = 'paused'; d.downMbps = 0; addLog('Paused 15m', d.name); saveState(); render(); } }));
+        document.querySelectorAll('[data-p1h]').forEach(b => b.addEventListener('click', () => { const d = state.devices.find(x => x.id === b.dataset.p1h); if (d) { d.status = 'paused'; d.downMbps = 0; addLog('Paused 1h', d.name); saveState(); render(); } }));
+        document.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', (e) => {
+          e.stopPropagation(); const d = state.devices.find(x => x.id === b.dataset.approve); if (!d) return;
+          d.status = 'active'; d.group = 'guest'; d.downLimit = 5; d.dailyLimitGB = 2; addLog('Approved', d.name); saveState(); render();
+        }));
+
+        const cs = document.getElementById('btn-copy-sum');
+        if (cs) cs.addEventListener('click', async () => {
+          const t = calcTotals();
+          const txt = `NetGuard | ${t.onlineCount}/${state.devices.length} online | Quota ${t.totalMonthGB.toFixed(1)}/${t.pkg} GB (${Math.round(t.pct)}%) | ${t.daysLeft}d left`;
+          try { await navigator.clipboard.writeText(txt); toast(tr.copied, 'success'); } catch (e) { toast(txt, 'info'); }
+        });
+
+        const st = document.getElementById('btn-speedtest');
+        if (st) st.addEventListener('click', () => {
+          if (speedTestState.running) return;
+          speedTestState = { running: true, progress: 15, down: 0, up: 0, ping: 22 }; render();
+          let step = 0;
+          const iv = setInterval(() => {
+            step++; speedTestState.progress = Math.min(100, step * 17);
+            speedTestState.down = +(state.settings.contractedDownMbps * (0.4 + step * 0.09)).toFixed(1);
+            speedTestState.up = +(state.settings.contractedUpMbps * (0.5 + step * 0.07)).toFixed(2);
+            if (step >= 6) {
+              clearInterval(iv); speedTestState.running = false;
+              state.speedHistory.unshift({ time: 'Now', down: speedTestState.down, up: speedTestState.up, ping: speedTestState.ping });
+              addLog(`Speed test ${speedTestState.down}/${speedTestState.up} Mbps`, 'WAN'); saveState();
+            }
+            render();
+          }, 220);
+        });
+
+        const sr = document.getElementById('dev-search');
+        if (sr) sr.addEventListener('input', () => { searchQuery = sr.value; render(); const nf = document.getElementById('dev-search'); if (nf) { nf.focus(); nf.setSelectionRange(searchQuery.length, searchQuery.length); } });
+
+        const adBtn = document.getElementById('btn-add-dev'); if (adBtn) adBtn.addEventListener('click', () => { showAddDeviceModal = true; render(); });
+        const adCl = document.getElementById('ad-close'); if (adCl) adCl.addEventListener('click', () => { showAddDeviceModal = false; render(); });
+        const adF = document.getElementById('ad-form'); if (adF) adF.addEventListener('submit', (e) => {
+          e.preventDefault(); const fd = new FormData(adF);
+          state.devices.push({ id: 'dev-' + Date.now(), name: String(fd.get('name')), ip: String(fd.get('ip')), mac: String(fd.get('mac')).toUpperCase(), type: String(fd.get('type')), group: String(fd.get('group')), conn: 'Wi-Fi', online: false, status: 'offline', protected: false, vip: false, downMbps: 0, upMbps: 0, downLimit: Number(fd.get('downLimit') || 0), upLimit: 0, dailyUsedGB: 0, dailyLimitGB: Number(fd.get('dailyLimitGB') || 0), monthlyUsedGB: 0, monthlyLimitGB: 0, autoAction: 'notify', pausedUntil: 0 });
+          showAddDeviceModal = false; addLog('Added device', String(fd.get('name'))); saveState(); render(); toast('Saved', 'success');
+        });
+
+        const agp = document.getElementById('btn-apply-gp'); if (agp) agp.addEventListener('click', () => {
+          const g = document.getElementById('gp-grp').value, dl = Number(document.getElementById('gp-dl').value || 0), gb = Number(document.getElementById('gp-gb').value || 0);
+          let n = 0; state.devices.forEach(d => { if (d.group === g && !d.protected) { d.downLimit = dl; d.dailyLimitGB = gb; n++; } });
+          addLog(`Group policy (${dl}M/${gb}G)`, `${g} (${n})`); saveState(); render(); toast(`${n} device(s) updated`, 'success');
+        });
+
+        const ra = document.getElementById('btn-reset-all'); if (ra) ra.addEventListener('click', () => { state.devices.forEach(d => { d.dailyUsedGB = 0; d.monthlyUsedGB = 0; if (d.status === 'throttled') d.status = 'active'; }); saveState(); render(); toast('Usage reset', 'success'); });
+        ['btn-export-csv', 'btn-export-csv2'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('click', exportCSV); });
+
+        const bj = document.getElementById('btn-backup-json'); if (bj) bj.addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'netguard-backup.json'; a.click(); });
+        const ri = document.getElementById('restore-in'); if (ri) ri.addEventListener('change', async () => {
+          const f = ri.files && ri.files[0]; if (!f) return;
+          try { const p = JSON.parse(await f.text()); if (p.devices && p.settings) { state = p; syncDir(); saveState(); render(); toast('Backup restored', 'success'); } } catch (e) { toast('Invalid JSON', 'error'); }
+        });
+
+        const spkg = document.getElementById('btn-save-pkg'); if (spkg) spkg.addEventListener('click', () => {
+          state.settings.ispName = document.getElementById('p-isp').value; state.settings.packageGB = Number(document.getElementById('p-gb').value || 250);
+          state.settings.contractedDownMbps = Number(document.getElementById('p-dl').value || 30); state.settings.daysElapsedInCycle = Number(document.getElementById('p-day').value || 1);
+          saveState(); render(); toast('Saved', 'success');
+        });
+
+        const asch = document.getElementById('btn-add-sch'); if (asch) asch.addEventListener('click', () => { showScheduleModal = true; render(); });
+        const scl = document.getElementById('sm-close'); if (scl) scl.addEventListener('click', () => { showScheduleModal = false; render(); });
+        const sf = document.getElementById('sm-form'); if (sf) sf.addEventListener('submit', (e) => {
+          e.preventDefault(); const fd = new FormData(sf); const act = String(fd.get('action'));
+          state.schedules.unshift({ id: 'sch-' + Date.now(), name: String(fd.get('name')), targetId: String(fd.get('targetId')), action: act, limitMbps: act === 'throttle' ? 2 : 0, start: String(fd.get('start')), end: String(fd.get('end')), enabled: true });
+          showScheduleModal = false; saveState(); render();
+        });
+        document.querySelectorAll('[data-tog-sch]').forEach(s => s.addEventListener('click', () => { const x = state.schedules.find(k => k.id === s.dataset.togSch); if (x) { x.enabled = !x.enabled; saveState(); render(); } }));
+        document.querySelectorAll('[data-del-sch]').forEach(b => b.addEventListener('click', () => { state.schedules = state.schedules.filter(k => k.id !== b.dataset.delSch); saveState(); render(); }));
+        document.querySelectorAll('[data-tog-set]').forEach(s => s.addEventListener('click', () => { state.settings[s.dataset.togSet] = !state.settings[s.dataset.togSet]; saveState(); render(); }));
+
+        const pf = document.getElementById('pw-form'); if (pf) pf.addEventListener('submit', (e) => {
+          e.preventDefault(); state.admin.autoLockMinutes = Number(document.getElementById('lock-m').value || 15);
+          const nw = document.getElementById('new-pw').value;
+          if (nw) { if (document.getElementById('cur-pw').value !== state.admin.passwordHash) { toast('Wrong password', 'error'); return; } state.admin.passwordHash = nw; }
+          saveState(); toast('Security updated', 'success');
+        });
+        const rs = document.getElementById('btn-revoke-sess'); if (rs) rs.addEventListener('click', () => { state.sessions = state.sessions.filter(x => x.current); saveState(); render(); toast('Other sessions revoked', 'success'); });
+
+        const srr = document.getElementById('btn-save-r'); if (srr) srr.addEventListener('click', () => {
+          state.settings.routerAdapter = document.getElementById('r-ad').value; state.settings.gatewayIp = document.getElementById('r-gw').value.trim();
+          const prof = document.getElementById('r-dnsp').value; state.settings.dnsProfile = prof;
+          state.settings.dnsServer = prof !== 'custom' ? DNS_PROFILES[prof] : document.getElementById('r-dns').value.trim();
+          state.settings.guestSsid = document.getElementById('r-gs').value.trim(); state.settings.guestPass = document.getElementById('r-gp').value;
+          saveState(); render(); toast('Saved', 'success');
+        });
+        const tgp = document.getElementById('btn-tog-gp'); if (tgp) tgp.addEventListener('click', () => { showGuestPass = !showGuestPass; render(); });
+        const cgp = document.getElementById('btn-copy-gp'); if (cgp) cgp.addEventListener('click', async () => {
+          const txt = `Wi-Fi: ${state.settings.guestSsid} | Pass: ${state.settings.guestPass}`;
+          try { await navigator.clipboard.writeText(txt); toast(tr.copied, 'success'); } catch (e) { toast(txt, 'info'); }
+        });
+        const rd = document.getElementById('btn-run-diag'); if (rd) rd.addEventListener('click', () => {
+          diagResults = [
+            { target: state.settings.gatewayIp, role: 'GATEWAY', ms: Math.round(2 + Math.random() * 4) },
+            { target: '1.1.1.1', role: 'DNS', ms: Math.round(18 + Math.random() * 14) },
+            { target: '8.8.8.8', role: 'INTERNET', ms: Math.round(22 + Math.random() * 20) }
+          ];
+          render();
+        });
+        const rb = document.getElementById('btn-reboot'); if (rb) rb.addEventListener('click', () => { addLog('Reboot (demo)', state.settings.gatewayIp); saveState(); toast('Reboot command logged (Demo)', 'warning'); });
+        const rdm = document.getElementById('btn-reset-demo'); if (rdm) rdm.addEventListener('click', () => { localStorage.removeItem(STORAGE_KEY); state = createDefaultState(); syncDir(); render(); });
+        const ral = document.getElementById('btn-read-al'); if (ral) ral.addEventListener('click', () => { state.alerts.forEach(a => a.read = true); saveState(); render(); });
+
+        // Drawer
+        const dbg = document.getElementById('dr-bg'); if (dbg) dbg.addEventListener('click', (e) => { if (e.target === dbg) { selectedDeviceId = null; render(); } });
+        const dcl = document.getElementById('dr-close'); if (dcl) dcl.addEventListener('click', () => { selectedDeviceId = null; render(); });
+        const cm = document.getElementById('btn-copy-mac'); if (cm) cm.addEventListener('click', async () => { try { await navigator.clipboard.writeText(cm.dataset.mac); toast(tr.copied, 'success'); } catch (e) { toast(cm.dataset.mac, 'info'); } });
+        const wol = document.getElementById('btn-wol'); if (wol) wol.addEventListener('click', () => { addLog('Wake-on-LAN (demo)', selectedDeviceId); toast('Wake-on-LAN packet simulated', 'success'); });
+        const rone = document.getElementById('btn-rst-one'); if (rone) rone.addEventListener('click', () => { const d = state.devices.find(x => x.id === selectedDeviceId); if (d) { d.dailyUsedGB = 0; d.monthlyUsedGB = 0; saveState(); render(); toast('Reset', 'success'); } });
+        const ddel = document.getElementById('btn-del-dev'); if (ddel) ddel.addEventListener('click', () => { state.devices = state.devices.filter(x => x.id !== selectedDeviceId); selectedDeviceId = null; saveState(); render(); toast('Deleted', 'info'); });
+        const de = document.getElementById('dev-edit'); if (de) de.addEventListener('submit', (e) => {
+          e.preventDefault(); const d = state.devices.find(x => x.id === selectedDeviceId); if (!d) return;
+          const fd = new FormData(de);
+          d.name = String(fd.get('name')); d.group = String(fd.get('group')); d.downLimit = Number(fd.get('downLimit') || 0);
+          d.upLimit = Number(fd.get('upLimit') || 0); d.dailyLimitGB = Number(fd.get('dailyLimitGB') || 0); d.monthlyLimitGB = Number(fd.get('monthlyLimitGB') || 0);
+          d.autoAction = String(fd.get('autoAction')); d.vip = fd.get('vip') === 'on'; d.protected = fd.get('protected') === 'on';
+          selectedDeviceId = null; saveState(); render(); toast('Saved', 'success');
+        });
+      }
+
+      setInterval(() => {
+        const down = +(18 + Math.random() * 8).toFixed(1), up = +(1.9 + Math.random() * 1.1).toFixed(2), ping = Math.round(17 + Math.random() * 10);
+        state.liveSamples.push({ down, up, ping });
+        if (state.liveSamples.length > 28) state.liveSamples.shift();
+        if (isUnlocked && activeTab === 'overview' && !selectedDeviceId && !showAddDeviceModal && !showScheduleModal) {
+          const dnEl = document.getElementById('live-down'), upEl = document.getElementById('live-up'), pgEl = document.getElementById('live-ping');
+          if (dnEl && upEl && pgEl) { dnEl.textContent = down.toFixed(1); upEl.textContent = up.toFixed(2); pgEl.textContent = ping; drawLiveChart(); }
+        }
+      }, 2200);
+
+      window.addEventListener('themechange', () => { if (activeTab === 'overview') drawLiveChart(); if (activeTab === 'analytics') drawDailyChart(); });
+      window.addEventListener('resize', () => { if (activeTab === 'overview') drawLiveChart(); if (activeTab === 'analytics') drawDailyChart(); });
+      render();
+    })();
+  </script>
+</body>
+</html>

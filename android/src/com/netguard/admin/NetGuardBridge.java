@@ -1,0 +1,664 @@
+package com.netguard.admin;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.DhcpInfo;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
+public class NetGuardBridge {
+    private static final String PREFS = "netguard_secure_store";
+    private static final String KEY_PW = "admin_pw_pbkdf2";
+    private static final String KEY_FAILS = "admin_fail_count";
+    private static final String KEY_LOCK = "admin_lock_until";
+    private static final String KEY_STATE = "netguard_app_state_v1";
+
+    private final MainActivity activity;
+    private final WebView webView;
+    private final SharedPreferences prefs;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+
+    public NetGuardBridge(MainActivity activity, WebView webView) {
+        this.activity = activity;
+        this.webView = webView;
+        this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public void shutdown() {
+        executor.shutdownNow();
+    }
+
+    private void emitJs(String fnName, String jsonPayload) {
+        final String script = "window." + fnName + " && window." + fnName + "(" + jsonPayload + ");";
+        activity.runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Sole-Admin PBKDF2-HMAC-SHA256 Auth
+    // ------------------------------------------------------------------
+    private static String pbkdf2(String password, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 100000, 256);
+        SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        byte[] hash = skf.generateSecret(spec).getEncoded();
+        return Base64.encodeToString(salt, Base64.NO_WRAP) + "$" + Base64.encodeToString(hash, Base64.NO_WRAP);
+    }
+
+    private boolean verifyHash(String password, String stored) {
+        try {
+            String[] parts = stored.split("\\$");
+            if (parts.length != 2) return false;
+            byte[] salt = Base64.decode(parts[0], Base64.NO_WRAP);
+            String candidate = pbkdf2(password, salt);
+            return MessageDigest.isEqual(
+                candidate.getBytes(StandardCharsets.UTF_8),
+                stored.getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public String getAuthStatus() {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("configured", prefs.contains(KEY_PW));
+            long lockLeft = Math.max(0L, (prefs.getLong(KEY_LOCK, 0L) - System.currentTimeMillis()) / 1000L);
+            obj.put("lockSecondsLeft", lockLeft);
+            return obj.toString();
+        } catch (Exception e) {
+            return "{\"configured\":false,\"lockSecondsLeft\":0}";
+        }
+    }
+
+    @JavascriptInterface
+    public String setupPassword(String password) {
+        try {
+            JSONObject res = new JSONObject();
+            if (prefs.contains(KEY_PW)) {
+                res.put("ok", false);
+                res.put("error", "Admin account already configured.");
+                return res.toString();
+            }
+            if (password == null || password.length() < 6) {
+                res.put("ok", false);
+                res.put("error", "Password must be at least 6 characters.");
+                return res.toString();
+            }
+            byte[] salt = new byte[16];
+            new SecureRandom().nextBytes(salt);
+            prefs.edit().putString(KEY_PW, pbkdf2(password, salt)).putInt(KEY_FAILS, 0).putLong(KEY_LOCK, 0L).apply();
+            res.put("ok", true);
+            return res.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    @JavascriptInterface
+    public String verifyPassword(String password) {
+        try {
+            JSONObject res = new JSONObject();
+            long now = System.currentTimeMillis();
+            long lockUntil = prefs.getLong(KEY_LOCK, 0L);
+            if (lockUntil > now) {
+                res.put("ok", false);
+                res.put("lockSecondsLeft", (lockUntil - now) / 1000L);
+                res.put("error", "Locked out temporarily.");
+                return res.toString();
+            }
+            String stored = prefs.getString(KEY_PW, null);
+            if (stored != null && verifyHash(password == null ? "" : password, stored)) {
+                prefs.edit().putInt(KEY_FAILS, 0).putLong(KEY_LOCK, 0L).apply();
+                res.put("ok", true);
+                return res.toString();
+            }
+            int fails = prefs.getInt(KEY_FAILS, 0) + 1;
+            long newLock = 0L;
+            if (fails >= 5) {
+                newLock = now + 120_000L;
+                fails = 0;
+            }
+            prefs.edit().putInt(KEY_FAILS, fails).putLong(KEY_LOCK, newLock).apply();
+            res.put("ok", false);
+            res.put("fails", fails);
+            res.put("lockSecondsLeft", newLock > now ? 120 : 0);
+            return res.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false}";
+        }
+    }
+
+    @JavascriptInterface
+    public String changePassword(String oldPw, String newPw) {
+        try {
+            JSONObject res = new JSONObject();
+            String stored = prefs.getString(KEY_PW, null);
+            if (stored == null || !verifyHash(oldPw == null ? "" : oldPw, stored)) {
+                res.put("ok", false);
+                res.put("error", "Current password is incorrect.");
+                return res.toString();
+            }
+            if (newPw == null || newPw.length() < 6) {
+                res.put("ok", false);
+                res.put("error", "New password must be at least 6 characters.");
+                return res.toString();
+            }
+            byte[] salt = new byte[16];
+            new SecureRandom().nextBytes(salt);
+            prefs.edit().putString(KEY_PW, pbkdf2(newPw, salt)).apply();
+            res.put("ok", true);
+            return res.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // App State Persistence
+    // ------------------------------------------------------------------
+    @JavascriptInterface
+    public void saveStateJson(String json) {
+        prefs.edit().putString(KEY_STATE, json).apply();
+    }
+
+    @JavascriptInterface
+    public String loadStateJson() {
+        return prefs.getString(KEY_STATE, "");
+    }
+
+    // ------------------------------------------------------------------
+    // Real Wi-Fi & Router Auto-Detection (works on ANY router)
+    // ------------------------------------------------------------------
+    private static String intToIp(int ip) {
+        return String.format(Locale.US, "%d.%d.%d.%d",
+            (ip & 0xff), (ip >> 8 & 0xff), (ip >> 16 & 0xff), (ip >> 24 & 0xff));
+    }
+
+    @JavascriptInterface
+    public String getWifiInfo() {
+        JSONObject out = new JSONObject();
+        try {
+            WifiManager wm = (WifiManager) activity.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            ConnectivityManager cm = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            boolean wifiConnected = false;
+            String gatewayIp = "";
+            String phoneIp = "";
+            JSONArray dnsArr = new JSONArray();
+
+            if (cm != null) {
+                Network active = cm.getActiveNetwork();
+                if (active != null) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+                    wifiConnected = caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                    LinkProperties lp = cm.getLinkProperties(active);
+                    if (lp != null) {
+                        for (InetAddress dns : lp.getDnsServers()) {
+                            dnsArr.put(dns.getHostAddress());
+                        }
+                        if (lp.getRoutes() != null) {
+                            for (android.net.RouteInfo ri : lp.getRoutes()) {
+                                if (ri.isDefaultRoute() && ri.getGateway() instanceof Inet4Address) {
+                                    gatewayIp = ri.getGateway().getHostAddress();
+                                    break;
+                                }
+                            }
+                        }
+                        if (lp.getLinkAddresses() != null) {
+                            for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                                if (la.getAddress() instanceof Inet4Address) {
+                                    phoneIp = la.getAddress().getHostAddress();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            String ssid = "";
+            String bssid = "";
+            int rssi = 0;
+            int linkSpeed = 0;
+            int freq = 0;
+
+            if (wm != null) {
+                DhcpInfo dhcp = wm.getDhcpInfo();
+                if (dhcp != null) {
+                    if (gatewayIp.isEmpty() && dhcp.gateway != 0) gatewayIp = intToIp(dhcp.gateway);
+                    if (phoneIp.isEmpty() && dhcp.ipAddress != 0) phoneIp = intToIp(dhcp.ipAddress);
+                }
+                WifiInfo info = wm.getConnectionInfo();
+                if (info != null) {
+                    ssid = info.getSSID() != null ? info.getSSID().replace("\"", "") : "";
+                    if ("<unknown ssid>".equalsIgnoreCase(ssid)) ssid = "";
+                    bssid = info.getBSSID() != null ? info.getBSSID() : "";
+                    rssi = info.getRssi();
+                    linkSpeed = info.getLinkSpeed();
+                    freq = info.getFrequency();
+                    if (phoneIp.isEmpty() && info.getIpAddress() != 0) phoneIp = intToIp(info.getIpAddress());
+                }
+            }
+
+            String subnet = "";
+            if (!phoneIp.isEmpty() && phoneIp.contains(".")) {
+                subnet = phoneIp.substring(0, phoneIp.lastIndexOf("."));
+            } else if (!gatewayIp.isEmpty() && gatewayIp.contains(".")) {
+                subnet = gatewayIp.substring(0, gatewayIp.lastIndexOf("."));
+            }
+
+            out.put("connected", wifiConnected && !phoneIp.isEmpty());
+            out.put("ssid", ssid);
+            out.put("bssid", bssid);
+            out.put("phoneIp", phoneIp);
+            out.put("gatewayIp", gatewayIp.isEmpty() ? "192.168.1.1" : gatewayIp);
+            out.put("gatewayDetected", !gatewayIp.isEmpty());
+            out.put("subnet", subnet);
+            out.put("rssiDbm", rssi);
+            out.put("linkSpeedMbps", linkSpeed);
+            out.put("frequencyMhz", freq);
+            out.put("band", freq >= 4900 ? "5 GHz" : (freq >= 2400 ? "2.4 GHz" : ""));
+            out.put("dns", dnsArr);
+            out.put("locationGranted", activity.hasLocationPermission());
+            out.put("sdkInt", Build.VERSION.SDK_INT);
+        } catch (Exception e) {
+            try { out.put("error", e.getMessage()); } catch (Exception ignored) {}
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public void requestLocationPermission() {
+        activity.runOnUiThread(activity::requestLocation);
+    }
+
+    // ------------------------------------------------------------------
+    // Real Multi-Threaded LAN Subnet Scanner (no root, no exploits)
+    // ------------------------------------------------------------------
+    private Map<String, String> readArpTableSafely() {
+        Map<String, String> map = new HashMap<>();
+        try (BufferedReader br = new BufferedReader(new FileReader("/proc/net/arp"))) {
+            String line = br.readLine(); // skip header
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 4 && !"0x0".equals(parts[2]) && !"00:00:00:00:00:00".equals(parts[3])) {
+                    map.put(parts[0], parts[3].toUpperCase(Locale.US));
+                }
+            }
+        } catch (Exception ignored) {
+            // Android 10+ SELinux restricts /proc/net/arp; gracefully ignored
+        }
+        return map;
+    }
+
+    private boolean tcpOpen(String ip, int port, int timeoutMs) {
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new InetSocketAddress(ip, port), timeoutMs);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String guessHint(String ip, String gateway, String phoneIp, List<Integer> openPorts) {
+        if (ip.equals(gateway)) return "router";
+        if (ip.equals(phoneIp)) return "this_phone";
+        if (openPorts.contains(554)) return "camera";
+        if (openPorts.contains(9100)) return "printer";
+        if (openPorts.contains(445) || openPorts.contains(22)) return "pc";
+        if (openPorts.contains(80) || openPorts.contains(443) || openPorts.contains(8080)) return "web";
+        return "device";
+    }
+
+    @JavascriptInterface
+    public void scanLan(final String callbackName) {
+        executor.execute(() -> {
+            try {
+                JSONObject info = new JSONObject(getWifiInfo());
+                String subnet = info.optString("subnet", "");
+                String gateway = info.optString("gatewayIp", "192.168.1.1");
+                String phoneIp = info.optString("phoneIp", "");
+                if (subnet.isEmpty()) {
+                    emitJs(callbackName, "{\"done\":true,\"error\":\"not_on_wifi\",\"devices\":[]}");
+                    return;
+                }
+
+                Map<String, String> arp = readArpTableSafely();
+                List<JSONObject> found = Collections.synchronizedList(new ArrayList<>());
+                ExecutorService pool = Executors.newFixedThreadPool(32);
+                AtomicInteger doneCount = new AtomicInteger(0);
+                int[] probePorts = {80, 443, 8080, 53, 22, 445, 554, 9100};
+
+                for (int i = 1; i <= 254; i++) {
+                    final String ip = subnet + "." + i;
+                    pool.execute(() -> {
+                        try {
+                            boolean isSelf = ip.equals(phoneIp);
+                            boolean isGw = ip.equals(gateway);
+                            long t0 = System.currentTimeMillis();
+                            boolean reachable = isSelf;
+                            List<Integer> openPorts = new ArrayList<>();
+
+                            if (!isSelf) {
+                                try {
+                                    reachable = InetAddress.getByName(ip).isReachable(280);
+                                } catch (Exception ignored) {}
+                                if (!reachable || isGw) {
+                                    for (int p : new int[]{80, 443, 53, 445}) {
+                                        if (tcpOpen(ip, p, 180)) {
+                                            reachable = true;
+                                            openPorts.add(p);
+                                            if (!isGw) break;
+                                        }
+                                    }
+                                } else {
+                                    for (int p : probePorts) {
+                                        if (tcpOpen(ip, p, 120)) openPorts.add(p);
+                                    }
+                                }
+                            }
+
+                            if (reachable || isGw) {
+                                int ms = isSelf ? 0 : (int) Math.max(1, System.currentTimeMillis() - t0);
+                                String hostname = "";
+                                try {
+                                    String hn = InetAddress.getByName(ip).getCanonicalHostName();
+                                    if (hn != null && !hn.equals(ip)) hostname = hn;
+                                } catch (Exception ignored) {}
+
+                                JSONObject dev = new JSONObject();
+                                dev.put("ip", ip);
+                                dev.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
+                                dev.put("hostname", hostname);
+                                dev.put("latencyMs", ms);
+                                dev.put("hint", guessHint(ip, gateway, phoneIp, openPorts));
+                                dev.put("isGateway", isGw);
+                                dev.put("isSelf", isSelf);
+                                JSONArray pa = new JSONArray();
+                                for (int p : openPorts) pa.put(p);
+                                dev.put("ports", pa);
+                                found.add(dev);
+                            }
+                        } catch (Exception ignored) {
+                        } finally {
+                            int c = doneCount.incrementAndGet();
+                            if (c % 25 == 0 || c == 254) {
+                                try {
+                                    JSONObject prog = new JSONObject();
+                                    prog.put("done", false);
+                                    prog.put("progress", (int) Math.round((c * 100.0) / 254.0));
+                                    prog.put("foundCount", found.size());
+                                    emitJs(callbackName, prog.toString());
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                    });
+                }
+
+                pool.shutdown();
+                pool.awaitTermination(25, TimeUnit.SECONDS);
+
+                found.sort((a, b) -> {
+                    boolean ga = a.optBoolean("isGateway"), gb = b.optBoolean("isGateway");
+                    if (ga != gb) return ga ? -1 : 1;
+                    boolean sa = a.optBoolean("isSelf"), sb = b.optBoolean("isSelf");
+                    if (sa != sb) return sa ? -1 : 1;
+                    String[] pa = a.optString("ip").split("\\.");
+                    String[] pb = b.optString("ip").split("\\.");
+                    try {
+                        return Integer.compare(Integer.parseInt(pa[3]), Integer.parseInt(pb[3]));
+                    } catch (Exception e) {
+                        return 0;
+                    }
+                });
+
+                JSONObject res = new JSONObject();
+                res.put("done", true);
+                res.put("progress", 100);
+                res.put("arpVisible", !arp.isEmpty());
+                JSONArray arr = new JSONArray();
+                for (JSONObject o : found) arr.put(o);
+                res.put("devices", arr);
+                emitJs(callbackName, res.toString());
+            } catch (Exception e) {
+                emitJs(callbackName, "{\"done\":true,\"error\":\"scan_failed\",\"devices\":[]}");
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Real Diagnostics & Speed Test
+    // ------------------------------------------------------------------
+    @JavascriptInterface
+    public void runDiagnostics(final String gatewayIp, final String callbackName) {
+        executor.execute(() -> {
+            try {
+                String gw = (gatewayIp == null || gatewayIp.isEmpty()) ? "192.168.1.1" : gatewayIp;
+                JSONArray arr = new JSONArray();
+                String[][] targets = {
+                    {gw, "GATEWAY", "80"},
+                    {"1.1.1.1", "DNS", "53"},
+                    {"8.8.8.8", "INTERNET", "53"}
+                };
+                for (String[] t : targets) {
+                    long t0 = System.currentTimeMillis();
+                    boolean ok = tcpOpen(t[0], Integer.parseInt(t[2]), 1500);
+                    if (!ok && "GATEWAY".equals(t[1])) {
+                        try { ok = InetAddress.getByName(t[0]).isReachable(1200); } catch (Exception ignored) {}
+                    }
+                    int ms = (int) Math.max(1, System.currentTimeMillis() - t0);
+                    JSONObject o = new JSONObject();
+                    o.put("target", t[0]);
+                    o.put("role", t[1]);
+                    o.put("reachable", ok);
+                    o.put("latencyMs", ok ? ms : -1);
+                    arr.put(o);
+                }
+                JSONObject res = new JSONObject();
+                res.put("ok", true);
+                res.put("checks", arr);
+                emitJs(callbackName, res.toString());
+            } catch (Exception e) {
+                emitJs(callbackName, "{\"ok\":false,\"checks\":[]}");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void runSpeedTest(final String gatewayIp, final String callbackName) {
+        executor.execute(() -> {
+            try {
+                // Measure real latency to 1.1.1.1
+                long p0 = System.currentTimeMillis();
+                boolean pingOk = tcpOpen("1.1.1.1", 443, 2500);
+                int pingMs = pingOk ? (int) Math.max(1, System.currentTimeMillis() - p0) : -1;
+
+                // Measure real download throughput (~3 MB from Cloudflare public speed endpoint)
+                double downMbps = 0.0;
+                boolean realDl = false;
+                String err = "";
+                try {
+                    URL url = new URL("https://speed.cloudflare.com/__down?bytes=3000000");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(12000);
+                    conn.setRequestProperty("User-Agent", "NetGuard-Admin/1.0");
+                    long startNs = System.nanoTime();
+                    long totalBytes = 0;
+                    try (InputStream is = conn.getInputStream()) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = is.read(buf)) != -1) {
+                            totalBytes += n;
+                        }
+                    }
+                    double sec = Math.max(0.05, (System.nanoTime() - startNs) / 1_000_000_000.0);
+                    if (totalBytes > 100000) {
+                        downMbps = Math.round(((totalBytes * 8.0) / sec / 1_000_000.0) * 10.0) / 10.0;
+                        realDl = true;
+                    }
+                    conn.disconnect();
+                } catch (Exception ex) {
+                    err = ex.getMessage() != null ? ex.getMessage() : "download_failed";
+                }
+
+                JSONObject res = new JSONObject();
+                res.put("ok", realDl);
+                res.put("downMbps", downMbps);
+                res.put("pingMs", pingMs);
+                res.put("realMeasurement", realDl);
+                res.put("error", err);
+                emitJs(callbackName, res.toString());
+            } catch (Exception e) {
+                emitJs(callbackName, "{\"ok\":false,\"error\":\"speedtest_failed\"}");
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Real Wake-on-LAN UDP Magic Packet
+    // ------------------------------------------------------------------
+    @JavascriptInterface
+    public String sendWakeOnLan(String mac) {
+        try {
+            if (mac == null) return "{\"ok\":false,\"error\":\"Missing MAC\"}";
+            String clean = mac.replace(":", "").replace("-", "").trim().toUpperCase(Locale.US);
+            if (!clean.matches("^[0-9A-F]{12}$")) {
+                return "{\"ok\":false,\"error\":\"Invalid MAC address\"}";
+            }
+            byte[] macBytes = new byte[6];
+            for (int i = 0; i < 6; i++) {
+                macBytes[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+            }
+            byte[] packet = new byte[6 + 16 * 6];
+            for (int i = 0; i < 6; i++) packet[i] = (byte) 0xFF;
+            for (int i = 6; i < packet.length; i += 6) System.arraycopy(macBytes, 0, packet, i, 6);
+
+            try (DatagramSocket sock = new DatagramSocket()) {
+                sock.setBroadcast(true);
+                InetAddress bcast = InetAddress.getByName("255.255.255.255");
+                sock.send(new DatagramPacket(packet, packet.length, bcast, 9));
+            }
+            return "{\"ok\":true}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Optional Router API Direct Calls (MikroTik / OpenWrt / NetGuard Server)
+    // ------------------------------------------------------------------
+    @JavascriptInterface
+    public void testRouterApi(final String mode, final String baseUrl, final String user, final String pass, final String callbackName) {
+        executor.execute(() -> {
+            try {
+                if ("mikrotik".equals(mode)) {
+                    URL url = new URL(baseUrl.replaceAll("/+$", "") + "/rest/system/identity");
+                    HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                    c.setConnectTimeout(4000);
+                    c.setReadTimeout(4000);
+                    String tok = Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                    c.setRequestProperty("Authorization", "Basic " + tok);
+                    int code = c.getResponseCode();
+                    c.disconnect();
+                    emitJs(callbackName, "{\"ok\":" + (code == 200) + ",\"code\":" + code + "}");
+                } else if ("openwrt".equals(mode)) {
+                    URL url = new URL(baseUrl.replaceAll("/+$", "") + "/ubus");
+                    HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setConnectTimeout(4000);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"call\",\"params\":[\"00000000000000000000000000000000\",\"session\",\"login\",{\"username\":\"" + user.replace("\"", "") + "\",\"password\":\"" + pass.replace("\"", "") + "\"}]}";
+                    try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    int code = c.getResponseCode();
+                    c.disconnect();
+                    emitJs(callbackName, "{\"ok\":" + (code == 200) + ",\"code\":" + code + "}");
+                } else {
+                    emitJs(callbackName, "{\"ok\":false,\"error\":\"unsupported_mode\"}");
+                }
+            } catch (Exception e) {
+                emitJs(callbackName, "{\"ok\":false,\"error\":\"connect_failed\"}");
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Open Built-in Universal Router Admin Browser
+    // ------------------------------------------------------------------
+    @JavascriptInterface
+    public void openRouterAdmin(String url) {
+        if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+            url = "http://192.168.1.1";
+        }
+        final String target = url;
+        activity.runOnUiThread(() -> {
+            Intent intent = new Intent(activity, RouterWebActivity.class);
+            intent.putExtra(RouterWebActivity.EXTRA_URL, target);
+            activity.startActivity(intent);
+        });
+    }
+
+    @JavascriptInterface
+    public void copyToClipboard(String text) {
+        activity.runOnUiThread(() -> {
+            ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("NetGuard", text == null ? "" : text));
+        });
+    }
+
+    @JavascriptInterface
+    public void shareText(String title, String content) {
+        activity.runOnUiThread(() -> {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, title);
+            send.putExtra(Intent.EXTRA_TEXT, content);
+            activity.startActivity(Intent.createChooser(send, title));
+        });
+    }
+}
