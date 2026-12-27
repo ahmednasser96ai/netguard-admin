@@ -1,10 +1,10 @@
 {
-  "tag": "v2.0.0",
-  "version": "2.0.0",
-  "versionCode": 6,
-  "fileName": "NetGuard-Admin-v2.0.0.apk",
-  "apkUrl": "https://raw.githubusercontent.com/ahmednasser96ai/netguard-admin/0c49d59/releases/v2.0.0/NetGuard-Admin-v2.0.0.apk",
-  "sha256": "839110f3cd03ab918b07a8fd1b70ef4e21bd5d783cdba837b888c21cf76d77b8",
-  "releaseUrl": "https://github.com/ahmednasser96ai/netguard-admin/releases/tag/v2.0.0",
-  "notes": "Auto-check updates on launch with top Update Now banner, rate-limit-free raw manifest check, SHA-256 verified APK installer, and ZTE H188A SessionTimeout fix + redacted Router Diagnostics."
+  "tag": "v2.0.1",
+  "version": "2.0.1",
+  "versionCode": 7,
+  "fileName": "NetGuard-Admin-v2.0.1.apk",
+  "apkUrl": "https://raw.githubusercontent.com/ahmednasser96ai/netguard-admin/cc75f54/releases/v2.0.1/NetGuard-Admin-v2.0.1.apk",
+  "sha256": "240ef15db73fb0d8dfca15c260e246ff2d2e349d58828704ceeef26b1499709f",
+  "releaseUrl": "https://github.com/ahmednasser96ai/netguard-admin/releases/tag/v2.0.1",
+  "notes": "Fixes ZTE H188A session verification (homePage without Menu3Location=0, direct devmgr_statusmgr/accessdev probes, preempt_sessid check, logout on failed verify), adds localnet_macfilter_lua.lua, and makes Router Diagnostics always print the full redacted probe."
 }
