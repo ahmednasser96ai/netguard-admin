@@ -4,7 +4,7 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'v2.0.0 • تحكم مباشر بالراوتر', langBtn: 'EN',
+      brand: 'حارس الشبكة', brandSub: 'v2.0.1 • تحكم مباشر بالراوتر', langBtn: 'EN',
       setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
       setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
@@ -87,7 +87,7 @@
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'v2.0.0 • Direct Router Control', langBtn: 'عربي',
+      brand: 'NetGuard', brandSub: 'v2.0.1 • Direct Router Control', langBtn: 'عربي',
       setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
       setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). Separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
@@ -224,7 +224,7 @@
   let scanning = false, scanProgress = 0, scanFound = 0, arpVisible = true;
   let syncingRouter = false, detecting = false, routerStatusMsg = '', routerStatusOk = true;
   let diagnosingRouter = false, routerDiagText = '';
-  let updInfo = { versionName: '2.0.0', versionCode: 6, repo: 'ahmednasser96ai/netguard-admin', releasesPage: 'https://github.com/ahmednasser96ai/netguard-admin/releases', hasToken: false, canInstall: false };
+  let updInfo = { versionName: '2.0.1', versionCode: 7, repo: 'ahmednasser96ai/netguard-admin', releasesPage: 'https://github.com/ahmednasser96ai/netguard-admin/releases', hasToken: false, canInstall: false };
   let updChecking = false, updDownloading = false, updPercent = 0, updResult = null, updMsg = '', updOk = true;
   let updAutoChecked = false, updBannerDismissed = false;
   let busyMac = '';
@@ -656,7 +656,7 @@
       <div class="card">
         <div class="row between">
           <h2 class="card-title">${tr.updTitle}</h2>
-          <span class="badge b-info ltr mono">v${esc(updInfo.versionName || '2.0.0')}</span>
+          <span class="badge b-info ltr mono">v${esc(updInfo.versionName || '2.0.1')}</span>
         </div>
         <div class="muted">${tr.updNote}</div>
         ${updMsg ? `<div class="badge ${updOk ? 'b-ok' : 'b-warn'}" style="white-space:normal;">${esc(updMsg)}</div>` : ''}

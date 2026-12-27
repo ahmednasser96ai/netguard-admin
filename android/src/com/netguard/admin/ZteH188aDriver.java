@@ -11,7 +11,9 @@ import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,15 +30,6 @@ import javax.crypto.Cipher;
  * (commonly used by WE / Vodafone Egypt on https://192.168.1.1).
  *
  * Uses legitimate router owner credentials only. Never guesses passwords or bypasses auth.
- * Key protocol fixes for ZTE Lua v6+:
- *  - Seeds _TESTCOOKIESUPPORT=1 and _TESTCOOKIESUPPORT_HTTPS_=1 and GET / before login_entry.
- *  - Decodes JS \xNN hex escapes on both sess_token and _sessionTmpToken.
- *  - Verifies an authenticated XML endpoint returns <ParaName> without SessionTimeout before
- *    reporting login success.
- *  - Never attaches _sessionTOKEN to GET menuView/menuData requests (cookie-authenticated only).
- *  - Preloads ALL view tags and refreshes _sessionTmpToken + RSA Check header on POST writes.
- *  - Supports Firewall MAC Filter v3 (filterCriteria), WLAN ACL rules (wlanAdvanced), and
- *    legacy wlan_macfilter_lua.lua while refusing to flip White List (Permit/Allow) mode.
  */
 public class ZteH188aDriver implements RouterDriver {
     // Public RSA-2048 key embedded in ZTE's web UI JS (JSEncrypt) for the Check request header.
@@ -50,17 +43,21 @@ public class ZteH188aDriver implements RouterDriver {
         "nwIDAQAB";
 
     private static final Pattern INSTANCE_RE = Pattern.compile("<Instance>(.*?)</Instance>", Pattern.DOTALL);
-    private static final Pattern PAIR_RE = Pattern.compile("<ParaName>\\s*([^<]*?)\\s*</ParaName>\\s*<ParaValue>\\s*([^<]*?)\\s*</ParaValue>", Pattern.DOTALL);
+    private static final Pattern PAIR_RE = Pattern.compile(
+        "<ParaName>\\s*([^<]*?)\\s*</ParaName>\\s*<ParaValue(?:\\s*/>|>([^<]*?)</ParaValue>)",
+        Pattern.DOTALL
+    );
     private static final Pattern ERR_STR_RE = Pattern.compile("<IF_ERRORSTR>\\s*([^<]*)\\s*</IF_ERRORSTR>", Pattern.CASE_INSENSITIVE);
     private static final Pattern ERR_ID_RE = Pattern.compile("<IF_ERRORID>\\s*([^<]*)\\s*</IF_ERRORID>", Pattern.CASE_INSENSITIVE);
     private static final Pattern TOKEN_XML_RE = Pattern.compile("<ajax_response_xml_root>\\s*([^<]*)\\s*</ajax_response_xml_root>", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIGITS_XML_RE = Pattern.compile(">(\\d+)<");
-    private static final Pattern TMP_TOK_RE = Pattern.compile("_sessionTmpToken\\s*=\\s*[\"']([^\"']+)[\"']");
+    private static final Pattern TMP_TOK_RE = Pattern.compile("_sessionTmpToken\\s*=\\s*[\"']([^\"']*)[\"']");
     private static final Pattern SESS_TOK_HTML_RE = Pattern.compile("session_token[\"']?\\s*[:=]\\s*[\"']([^\"']+)[\"']");
     private static final Pattern HEX_ESC_RE = Pattern.compile("\\\\x([0-9a-fA-F]{2})");
     private static final Pattern TITLE_RE = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern PEM_RE = Pattern.compile("(-----BEGIN PUBLIC KEY-----.*?-----END PUBLIC KEY-----)", Pattern.DOTALL);
     private static final Pattern TAG_HINT_RE = Pattern.compile("_tag=([a-zA-Z0-9_.\\-]+)");
+    private static final Pattern TAKEN_RE = Pattern.compile("preempt_sessid|is configuring the device|another user", Pattern.CASE_INSENSITIVE);
 
     @Override public String getId() { return "zte_h188a"; }
     @Override public String getDisplayName() { return "ZTE ZXHN H188A / H168N / H288A"; }
@@ -141,11 +138,17 @@ public class ZteH188aDriver implements RouterDriver {
         return m.find() ? m.group(1).trim() : "";
     }
 
+    /** Returns the LAST _sessionTmpToken assignment (ZTE pages reassign it several times). */
     private static String extractTmpToken(String html) {
         if (html == null || html.isEmpty()) return "";
-        String t = extract(TMP_TOK_RE, html);
-        if (!t.isEmpty()) return unescapeHex(t);
-        t = extract(SESS_TOK_HTML_RE, html);
+        Matcher m = TMP_TOK_RE.matcher(html);
+        String last = "";
+        while (m.find()) {
+            String v = m.group(1);
+            if (v != null && !v.isEmpty()) last = v;
+        }
+        if (!last.isEmpty()) return unescapeHex(last);
+        String t = extract(SESS_TOK_HTML_RE, html);
         return t.isEmpty() ? "" : unescapeHex(t);
     }
 
@@ -155,16 +158,23 @@ public class ZteH188aDriver implements RouterDriver {
         return pem.isEmpty() ? "" : pem.replace("\\n", "\n");
     }
 
+    /** Matches only the XML error envelope, never JS code that merely mentions SessionTimeout. */
     private static boolean isSessionTimeout(String body) {
         if (body == null) return false;
         String err = extract(ERR_STR_RE, body).replaceAll("\\s+", "");
-        if ("SessionTimeout".equalsIgnoreCase(err)) return true;
-        return body.contains("<ajax_response_xml_root") && body.toLowerCase(Locale.US).contains("sessiontimeout");
+        return "SessionTimeout".equalsIgnoreCase(err);
+    }
+
+    private static boolean isRedirectStub(String body) {
+        if (body == null) return false;
+        String t = body.trim();
+        return t.length() < 160 && t.toLowerCase(Locale.US).contains("location") && t.contains("/");
     }
 
     private static String xmlError(String xml) {
-        if (xml == null || xml.trim().isEmpty()) return "Empty response";
-        if (xml.contains("Frm_Username") || xml.contains("Frm_Password")) return "NotLoggedIn";
+        if (xml == null || xml.trim().isEmpty()) return "Empty";
+        if (xml.contains("Frm_Username") || xml.contains("Frm_Password")) return "LoginForm";
+        if (isRedirectStub(xml)) return "RedirectStub";
         String errStr = extract(ERR_STR_RE, xml);
         String errId = extract(ERR_ID_RE, xml);
         if (!errId.isEmpty() && !"0".equals(errId)) return errStr.isEmpty() ? ("Error " + errId) : errStr;
@@ -177,10 +187,17 @@ public class ZteH188aDriver implements RouterDriver {
         return "";
     }
 
-    private static Map<String, String> baseHeaders(String baseUrl) {
+    private static Map<String, String> ajaxHeaders(String baseUrl) {
         Map<String, String> h = new HashMap<>();
         h.put("Referer", baseUrl + "/");
         h.put("Origin", baseUrl);
+        return h;
+    }
+
+    private static Map<String, String> pageHeaders(String baseUrl) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Referer", baseUrl + "/");
+        h.put("X-Requested-With", "");
         return h;
     }
 
@@ -215,9 +232,15 @@ public class ZteH188aDriver implements RouterDriver {
         String tmpToken = "";
         String customPem = "";
         boolean loggedIn = false;
+        boolean verified = false;
         int loginNeedRefresh = -1;
+        String loginErrType = "";
+        List<String> j3Keys = new ArrayList<>();
         boolean postHadSessToken = false;
         String homeHtml = "";
+        boolean homeHasLoginForm = false;
+        boolean homeHasPreempt = false;
+        String lastProbeSummary = "";
         long guid = System.currentTimeMillis();
 
         String nextGuid() {
@@ -253,7 +276,7 @@ public class ZteH188aDriver implements RouterDriver {
         }
     }
 
-    private SessionCtx openAndLogin(RouterModels.RouterCredentials creds, RouterModels.RouterResult failOut) {
+    private SessionCtx openAndLogin(RouterModels.RouterCredentials creds, RouterModels.RouterResult failOut, boolean allowUnverified) {
         if (creds.password == null || creds.password.isEmpty()) {
             failOut.ok = false;
             failOut.message = "Enter router admin password first.";
@@ -270,13 +293,11 @@ public class ZteH188aDriver implements RouterDriver {
                 SessionCtx ctx = new SessionCtx();
                 ctx.http = new LanHttpClient(creds.trustLocalCert);
                 ctx.baseUrl = candidate;
-                // Some ZTE firmwares require _TESTCOOKIESUPPORT, others _TESTCOOKIESUPPORT_HTTPS_
                 ctx.http.putCookie("_TESTCOOKIESUPPORT", "1");
-                ctx.http.putCookie("_TESTCOOKIESUPPORT_HTTPS_", "1");
 
-                // Step 0: Seed cookies and detect redirect base URL / model title
+                // Step 0: Landing GET / (non-AJAX, like a browser) to seed SID cookie
                 try {
-                    LanHttpClient.Response r0 = ctx.http.get(ctx.baseUrl + "/", null, 5000);
+                    LanHttpClient.Response r0 = ctx.http.get(ctx.baseUrl + "/", pageHeaders(ctx.baseUrl), 5000);
                     if (r0.finalUrl != null && !r0.finalUrl.isEmpty()) {
                         ctx.baseUrl = safeBaseFromUrl(r0.finalUrl, ctx.baseUrl);
                     }
@@ -286,7 +307,7 @@ public class ZteH188aDriver implements RouterDriver {
                     continue;
                 }
 
-                Map<String, String> hdr = baseHeaders(ctx.baseUrl);
+                Map<String, String> hdr = ajaxHeaders(ctx.baseUrl);
 
                 // Step 1: GET login_entry for sess_token
                 LanHttpClient.Response r1 = ctx.http.get(
@@ -345,11 +366,17 @@ public class ZteH188aDriver implements RouterDriver {
                     continue;
                 }
                 JSONObject j3 = new JSONObject(r3.body);
+                Iterator<String> it = j3.keys();
+                while (it.hasNext()) ctx.j3Keys.add(it.next());
+                Collections.sort(ctx.j3Keys);
+
                 int lock3 = j3.optInt("lockingTime", 0);
                 String errMsg = j3.optString("loginErrMsg", "").trim();
                 String prompt3 = j3.optString("promptMsg", "").trim();
+                ctx.loginErrType = j3.optString("loginErrType", "");
                 if ("null".equalsIgnoreCase(errMsg)) errMsg = "";
                 if ("null".equalsIgnoreCase(prompt3)) prompt3 = "";
+                if ("null".equalsIgnoreCase(ctx.loginErrType)) ctx.loginErrType = "";
 
                 if (lock3 != 0) {
                     failOut.ok = false;
@@ -379,28 +406,45 @@ public class ZteH188aDriver implements RouterDriver {
                     ctx.loginSessToken = postSess;
                     ctx.postHadSessToken = true;
                 }
-                ctx.loginNeedRefresh = j3.has("login_need_refresh") ? j3.optInt("login_need_refresh", 0) : -1;
+                Object lnr = j3.opt("login_need_refresh");
+                if (lnr instanceof Boolean) ctx.loginNeedRefresh = ((Boolean) lnr) ? 1 : 0;
+                else if (lnr instanceof Number) ctx.loginNeedRefresh = ((Number) lnr).intValue();
 
-                // Always reload GET / after login to establish the authenticated SID cookie and _sessionTmpToken
+                ctx.loggedIn = true;
+
+                // Step 4: Reload GET / (non-AJAX, like a browser) to refresh authenticated SID + _sessionTmpToken
                 try {
-                    LanHttpClient.Response rHome = ctx.http.get(ctx.baseUrl + "/", hdr, 6000);
+                    LanHttpClient.Response rHome = ctx.http.get(ctx.baseUrl + "/", pageHeaders(ctx.baseUrl), 6000);
                     ctx.homeHtml = rHome.body == null ? "" : rHome.body;
+                    ctx.homeHasLoginForm = ctx.homeHtml.contains("Frm_Username");
+                    ctx.homeHasPreempt = TAKEN_RE.matcher(ctx.homeHtml).find();
                     capturePageMetadata(ctx, ctx.homeHtml);
                 } catch (Exception ignored) {}
 
-                // Verify the authenticated session ACTUALLY accepts Lua menuData requests (no SessionTimeout!)
-                if (!verifyLuaSession(ctx)) {
+                if (ctx.homeHasPreempt && !allowUnverified) {
+                    safeLogout(ctx);
                     failOut.ok = false;
-                    failOut.message = "ZTE session not accepted (SessionTimeout). "
-                        + "Close any open router web page, wait 60s, and retry. "
-                        + "[refresh=" + ctx.loginNeedRefresh
-                        + ", postTok=" + ctx.postHadSessToken
-                        + ", tmpTok=" + (!ctx.tmpToken.isEmpty())
-                        + ", cookies=" + ctx.http.getCookieNames() + "]";
+                    failOut.message = "Another admin session is currently active on the router. Close the router web tab / wait 60s and retry.";
                     return null;
                 }
 
-                ctx.loggedIn = true;
+                ctx.verified = verifyLuaSession(ctx);
+                if (!ctx.verified && !allowUnverified) {
+                    String summary = "ZTE session not accepted. "
+                        + (ctx.homeHasLoginForm ? "Router returned login page after POST (check password/session). " : "")
+                        + "[refresh=" + ctx.loginNeedRefresh
+                        + ", errType=" + ctx.loginErrType
+                        + ", form=" + ctx.homeHasLoginForm
+                        + ", preempt=" + ctx.homeHasPreempt
+                        + ", postTok=" + ctx.postHadSessToken
+                        + ", tmpTokLen=" + ctx.tmpToken.length()
+                        + ", cookies=" + ctx.http.getCookieNames()
+                        + ", probe=" + ctx.lastProbeSummary + "]";
+                    safeLogout(ctx);
+                    failOut.ok = false;
+                    failOut.message = summary;
+                    return null;
+                }
                 return ctx;
             } catch (Exception e) {
                 lastErr = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
@@ -417,72 +461,93 @@ public class ZteH188aDriver implements RouterDriver {
             ctx.http.postForm(
                 ctx.baseUrl + "/?_type=loginData&_tag=logout_entry",
                 "IF_LogOff=1",
-                baseHeaders(ctx.baseUrl),
+                ajaxHeaders(ctx.baseUrl),
                 3000
             );
         } catch (Exception ignored) {}
         ctx.loggedIn = false;
     }
 
-    /** Warms up ALL view tags (never early-returns) and updates _sessionTmpToken if present. */
+    /** Calls menuView with or without &Menu3Location=0 and updates _sessionTmpToken. */
+    private LanHttpClient.Response openView(SessionCtx ctx, String viewTag, boolean withMenu3) {
+        try {
+            String url = ctx.baseUrl + "/?_type=menuView&_tag=" + encUri(viewTag)
+                + (withMenu3 ? "&Menu3Location=0" : "")
+                + "&_=" + ctx.nextGuid();
+            LanHttpClient.Response r = ctx.http.get(url, ajaxHeaders(ctx.baseUrl), 5000);
+            if (r.code == 200 && r.body != null && !isSessionTimeout(r.body) && !r.body.contains("Frm_Username")) {
+                capturePageMetadata(ctx, r.body);
+            }
+            return r;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private String preloadViews(SessionCtx ctx, String... viewTags) {
-        Map<String, String> hdr = baseHeaders(ctx.baseUrl);
         for (String tag : viewTags) {
-            try {
-                LanHttpClient.Response r = ctx.http.get(
-                    ctx.baseUrl + "/?_type=menuView&_tag=" + encUri(tag) + "&Menu3Location=0&_=" + ctx.nextGuid(),
-                    hdr, 5000
-                );
-                if (r.code == 200 && r.body != null && !isSessionTimeout(r.body)) {
-                    capturePageMetadata(ctx, r.body);
-                }
-            } catch (Exception ignored) {}
+            openView(ctx, tag, true);
         }
         return ctx.writeToken();
     }
 
     private void refreshWriteToken(SessionCtx ctx) {
         try {
-            LanHttpClient.Response r = ctx.http.get(ctx.baseUrl + "/", baseHeaders(ctx.baseUrl), 5000);
+            LanHttpClient.Response r = ctx.http.get(ctx.baseUrl + "/", pageHeaders(ctx.baseUrl), 5000);
             if (r.code == 200 && r.body != null && !isSessionTimeout(r.body)) {
                 capturePageMetadata(ctx, r.body);
             }
         } catch (Exception ignored) {}
     }
 
-    private LanHttpClient.Response fetchMenuData(SessionCtx ctx, String tag) throws Exception {
-        Map<String, String> hdr = baseHeaders(ctx.baseUrl);
-        String sep = tag.contains("?") ? "&" : "?";
-        String url = ctx.baseUrl + "/?_type=menuData&_tag=" + tag + (sep.equals("?") ? "&" : "&") + "_=" + ctx.nextGuid();
-        return ctx.http.get(url, hdr, 6000);
+    private LanHttpClient.Response fetchMenuData(SessionCtx ctx, String tag, boolean withCacheBuster) throws Exception {
+        String url = ctx.baseUrl + "/?_type=menuData&_tag=" + tag + (withCacheBuster ? ("&_=" + ctx.nextGuid()) : "");
+        return ctx.http.get(url, ajaxHeaders(ctx.baseUrl), 6000);
     }
 
+    private boolean isValidLuaXml(LanHttpClient.Response r) {
+        if (r == null || r.code != 200 || r.body == null) return false;
+        String b = r.body;
+        if (isSessionTimeout(b) || b.contains("Frm_Username") || b.contains("login_token") || isRedirectStub(b)) return false;
+        if (!(b.contains("<ParaName>") || b.contains("<Instance>") || b.contains("<OBJ_") || b.contains("<ID_"))) return false;
+        return xmlError(b).isEmpty();
+    }
+
+    /**
+     * Tries three real-world ZTE H188A patterns cleanly (without blindly calling nonexistent views
+     * that can reset session state on strict WE firmware).
+     */
     private boolean verifyLuaSession(SessionCtx ctx) {
-        preloadViews(ctx, "homePage", "localNetStatus", "lanDev", "wlanBasic");
-        String[] probes = {
-            "accessdev_ssiddev_lua.lua",
-            "accessdev_landevs_lua.lua",
-            "accessdev_landev_lua.lua",
-            "wlan_client_stat_lua.lua",
-            "wlan_homepage_lua.lua&InstNum=5",
-            "wlan_wlanbasicadconf_lua.lua",
-            "home_wlan_assoc_lua.lua"
-        };
-        for (String tag : probes) {
+        List<String> notes = new ArrayList<>();
+
+        // Pattern A: exact WE H188A flow (maymang/zte-h188a-router-controller)
+        openView(ctx, "homePage", false);
+        try {
+            LanHttpClient.Response r = fetchMenuData(ctx, "wlan_homepage_lua.lua&InstNum=50", false);
+            if (isValidLuaXml(r)) return true;
+            notes.add("hp50:" + r.code + "/" + xmlError(r.body));
+        } catch (Exception e) { notes.add("hp50:EXC"); }
+
+        // Pattern B: direct menuData without menuView (netpulse flow)
+        for (String tag : new String[]{"devmgr_statusmgr_lua.lua", "accessdev_landev_lua.lua", "accessdev_landevs_lua.lua"}) {
             try {
-                LanHttpClient.Response r = fetchMenuData(ctx, tag);
-                String b = r.body == null ? "" : r.body;
-                if (r.code == 200
-                    && !isSessionTimeout(b)
-                    && !b.contains("Frm_Username")
-                    && !b.contains("login_token")
-                    && (b.contains("<ParaName>") || b.contains("<Instance>") || b.contains("<ajax_response_xml_root>"))) {
-                    // Must not be an error envelope
-                    String err = xmlError(b);
-                    if (err.isEmpty()) return true;
-                }
-            } catch (Exception ignored) {}
+                LanHttpClient.Response r = fetchMenuData(ctx, tag, true);
+                if (isValidLuaXml(r)) return true;
+                notes.add(tag.replace("_lua.lua", "") + ":" + r.code + "/" + xmlError(r.body));
+            } catch (Exception e) { notes.add(tag.replace("_lua.lua", "") + ":EXC"); }
         }
+
+        // Pattern C: localNetStatus&Menu3Location=0 warmup (H288A/F670L flow)
+        openView(ctx, "localNetStatus", true);
+        for (String tag : new String[]{"accessdev_ssiddev_lua.lua", "accessdev_landevs_lua.lua", "wlan_client_stat_lua.lua"}) {
+            try {
+                LanHttpClient.Response r = fetchMenuData(ctx, tag, true);
+                if (isValidLuaXml(r)) return true;
+                notes.add("lns_" + tag.replace("_lua.lua", "") + ":" + r.code + "/" + xmlError(r.body));
+            } catch (Exception e) { notes.add("lns:EXC"); }
+        }
+
+        ctx.lastProbeSummary = String.join(",", notes);
         return false;
     }
 
@@ -495,7 +560,9 @@ public class ZteH188aDriver implements RouterDriver {
             Map<String, String> row = new LinkedHashMap<>();
             Matcher pm = PAIR_RE.matcher(block);
             while (pm.find()) {
-                row.put(pm.group(1).trim(), pm.group(2).trim());
+                String k = pm.group(1) == null ? "" : pm.group(1).trim();
+                String v = pm.group(2) == null ? "" : pm.group(2).trim();
+                if (!k.isEmpty()) row.put(k, v);
             }
             if (!row.isEmpty()) out.add(row);
         }
@@ -512,11 +579,37 @@ public class ZteH188aDriver implements RouterDriver {
         List<BlockedEntry> out = new ArrayList<>();
         Set<String> seenKey = new LinkedHashSet<>();
 
-        // 1) Firewall MAC filter v3 (blocks internet for Wi-Fi & LAN)
-        preloadViews(ctx, "filterCriteria");
+        // 1) localnet_macfilter_lua.lua (H188A/H168N/F670L netpulse endpoint)
         try {
-            LanHttpClient.Response r = fetchMenuData(ctx, "firewall_macfilterv3_lua.lua");
-            if (r.code == 200 && xmlError(r.body).isEmpty()) {
+            openView(ctx, "localNetStatus", true);
+            LanHttpClient.Response r = fetchMenuData(ctx, "localnet_macfilter_lua.lua", true);
+            if (isValidLuaXml(r)) {
+                for (Map<String, String> row : parseInstances(r.body)) {
+                    String mac = extractRuleMac(row);
+                    if (mac.isEmpty() || "00:00:00:00:00:00".equals(mac)) continue;
+                    RouterModels.RouterDevice d = new RouterModels.RouterDevice();
+                    d.mac = mac;
+                    d.name = getIgnoreCase(row, "Name", "Alias");
+                    if (d.name.isEmpty()) d.name = "Blocked (" + mac.substring(Math.max(0, mac.length() - 5)) + ")";
+                    d.band = "MAC Filter";
+                    d.blocked = true;
+                    d.active = false;
+                    d.ruleId = getIgnoreCase(row, "_InstID");
+                    BlockedEntry be = new BlockedEntry();
+                    be.device = d;
+                    be.endpoint = "localnet_macfilter_lua.lua";
+                    be.rawRow = row;
+                    out.add(be);
+                    seenKey.add(be.endpoint + ":" + mac);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // 2) Firewall MAC filter v3 (blocks internet for Wi-Fi & LAN)
+        openView(ctx, "filterCriteria", true);
+        try {
+            LanHttpClient.Response r = fetchMenuData(ctx, "firewall_macfilterv3_lua.lua", true);
+            if (isValidLuaXml(r)) {
                 for (Map<String, String> row : parseInstances(r.body)) {
                     String mac = extractRuleMac(row);
                     if (mac.isEmpty() || "00:00:00:00:00:00".equals(mac)) continue;
@@ -538,19 +631,19 @@ public class ZteH188aDriver implements RouterDriver {
             }
         } catch (Exception ignored) {}
 
-        // 2) WLAN ACL rule list (blocks Wi-Fi)
-        preloadViews(ctx, "wlanAdvanced");
+        // 3) WLAN ACL rule list (blocks Wi-Fi)
+        openView(ctx, "wlanAdvanced", true);
         try {
-            LanHttpClient.Response rp = fetchMenuData(ctx, "wlan_macfilteraclpolicy_lua.lua");
+            LanHttpClient.Response rp = fetchMenuData(ctx, "wlan_macfilteraclpolicy_lua.lua", true);
             boolean allowMode = false;
-            if (rp.code == 200 && xmlError(rp.body).isEmpty()) {
+            if (isValidLuaXml(rp)) {
                 for (Map<String, String> p : parseInstances(rp.body)) {
                     if ("Allow".equalsIgnoreCase(getIgnoreCase(p, "ACLPolicy"))) allowMode = true;
                 }
             }
             if (!allowMode) {
-                LanHttpClient.Response r = fetchMenuData(ctx, "wlan_macfilterrule_lua.lua");
-                if (r.code == 200 && xmlError(r.body).isEmpty()) {
+                LanHttpClient.Response r = fetchMenuData(ctx, "wlan_macfilterrule_lua.lua", true);
+                if (isValidLuaXml(r)) {
                     for (Map<String, String> row : parseInstances(r.body)) {
                         String mac = extractRuleMac(row);
                         if (mac.isEmpty() || "00:00:00:00:00:00".equals(mac)) continue;
@@ -575,13 +668,12 @@ public class ZteH188aDriver implements RouterDriver {
             }
         } catch (Exception ignored) {}
 
-        // 3) Legacy Lua MAC filter endpoints
+        // 4) Legacy Lua MAC filter endpoints
         preloadViews(ctx, "wlanMacFilter", "macFilter", "wlanSecurity");
-        String[] legacyTags = {"wlan_macfilter_lua.lua", "firewall_macfilter_lua.lua", "accessdev_macfilter_lua.lua"};
-        for (String tag : legacyTags) {
+        for (String tag : new String[]{"wlan_macfilter_lua.lua", "firewall_macfilter_lua.lua", "accessdev_macfilter_lua.lua"}) {
             try {
-                LanHttpClient.Response r = fetchMenuData(ctx, tag);
-                if (r.code != 200 || !xmlError(r.body).isEmpty()) continue;
+                LanHttpClient.Response r = fetchMenuData(ctx, tag, true);
+                if (!isValidLuaXml(r)) continue;
                 for (Map<String, String> row : parseInstances(r.body)) {
                     String mac = extractRuleMac(row);
                     if (mac.isEmpty() || "00:00:00:00:00:00".equals(mac)) continue;
@@ -611,33 +703,36 @@ public class ZteH188aDriver implements RouterDriver {
     public RouterModels.RouterResult testAndSync(RouterModels.RouterCredentials creds) {
         RouterModels.RouterResult res = new RouterModels.RouterResult();
         res.driverId = getId();
-        SessionCtx ctx = openAndLogin(creds, res);
+        SessionCtx ctx = openAndLogin(creds, res, false);
         if (ctx == null) return res;
         try {
             Map<String, RouterModels.RouterDevice> byMac = new LinkedHashMap<>();
-            preloadViews(ctx, "homePage", "localNetStatus", "lanDev");
 
-            String[] devTags = {
-                "accessdev_ssiddev_lua.lua",
-                "accessdev_landevs_lua.lua",
-                "accessdev_landev_lua.lua",
-                "wlan_client_stat_lua.lua",
-                "wlan_homepage_lua.lua&InstNum=5",
-                "status_lan_info_lua.lua",
-                "localnet_lan_info_lua",
-                "home_wlan_assoc_lua.lua",
-                "wlan_assoc_lua.lua"
-            };
+            // Home page clients (WE H188A)
+            openView(ctx, "homePage", false);
             int okEndpoints = 0;
             int timeoutEndpoints = 0;
-            for (String tag : devTags) {
+            String[][] sources = {
+                {"", "wlan_homepage_lua.lua&InstNum=50"},
+                {"localNetStatus", "accessdev_ssiddev_lua.lua"},
+                {"", "accessdev_landevs_lua.lua"},
+                {"", "accessdev_landev_lua.lua"},
+                {"", "wlan_client_stat_lua.lua"},
+                {"", "status_lan_info_lua.lua"},
+                {"", "localnet_lan_info_lua"},
+                {"", "home_wlan_assoc_lua.lua"},
+                {"", "wlan_assoc_lua.lua"}
+            };
+            for (String[] src : sources) {
                 try {
-                    LanHttpClient.Response r = fetchMenuData(ctx, tag);
+                    if (!src[0].isEmpty()) openView(ctx, src[0], true);
+                    String tag = src[1];
+                    LanHttpClient.Response r = fetchMenuData(ctx, tag, !tag.contains("InstNum="));
                     if (isSessionTimeout(r.body)) {
                         timeoutEndpoints++;
                         continue;
                     }
-                    if (r.code != 200 || !xmlError(r.body).isEmpty()) continue;
+                    if (!isValidLuaXml(r)) continue;
                     okEndpoints++;
                     for (Map<String, String> row : parseInstances(r.body)) {
                         String mac = normalizeMac(getIgnoreCase(row, "MACAddress", "MacAddr", "MACAddr", "mac"));
@@ -669,7 +764,7 @@ public class ZteH188aDriver implements RouterDriver {
             }
 
             if (okEndpoints == 0 && timeoutEndpoints > 0) {
-                return RouterModels.RouterResult.fail("Router returned SessionTimeout on all device endpoints. Close any open router web tab or run Router Diagnostics.");
+                return RouterModels.RouterResult.fail("Router returned SessionTimeout on all device endpoints. Tap Run Router Diagnostics.");
             }
 
             List<BlockedEntry> blocked = fetchAllBlocked(ctx);
@@ -688,7 +783,7 @@ public class ZteH188aDriver implements RouterDriver {
             res.devices = new ArrayList<>(byMac.values());
             res.message = "Connected to " + ctx.model + " (" + res.devices.size() + " devices)";
             if (res.devices.isEmpty()) {
-                res.message += " — tap Router Diagnostics if devices are missing.";
+                res.message += " — tap Run Router Diagnostics if devices are missing.";
             }
             return res;
         } finally {
@@ -706,18 +801,16 @@ public class ZteH188aDriver implements RouterDriver {
     private static class PostOutcome {
         boolean ok;
         String err = "";
-        boolean sessionTimeout;
     }
 
-    /** Posts a form with refreshed _sessionTmpToken; tries with Check header first, then without. */
-    private PostOutcome postSignedOrPlain(SessionCtx ctx, String tag, String viewTag, Map<String, String> fields, boolean tryWithoutCheck) {
+    private PostOutcome postSignedOrPlain(SessionCtx ctx, String tag, String viewTag, boolean withMenu3, Map<String, String> fields, boolean tryWithoutCheck) {
         PostOutcome out = new PostOutcome();
         for (int mode = 0; mode < (tryWithoutCheck ? 2 : 1); mode++) {
             try {
-                if (viewTag != null && !viewTag.isEmpty()) preloadViews(ctx, viewTag);
+                if (viewTag != null && !viewTag.isEmpty()) openView(ctx, viewTag, withMenu3);
                 String tok = ctx.writeToken();
                 String body = buildFormBody(fields, tok, false);
-                Map<String, String> h = baseHeaders(ctx.baseUrl);
+                Map<String, String> h = ajaxHeaders(ctx.baseUrl);
                 if (mode == 0) {
                     String chk = buildCheckHeader(body, ctx.customPem);
                     if (!chk.isEmpty()) h.put("Check", chk);
@@ -727,9 +820,7 @@ public class ZteH188aDriver implements RouterDriver {
                     body, h, 8000
                 );
                 if (isSessionTimeout(r.body)) {
-                    out.sessionTimeout = true;
                     out.err = "SessionTimeout";
-                    // Retry once without Check if mode 0 failed, or caller will re-login
                     return out;
                 }
                 String err = xmlError(r.body);
@@ -753,7 +844,7 @@ public class ZteH188aDriver implements RouterDriver {
         }
         RouterModels.RouterResult failOut = new RouterModels.RouterResult();
         failOut.driverId = getId();
-        SessionCtx ctx = openAndLogin(creds, failOut);
+        SessionCtx ctx = openAndLogin(creds, failOut, false);
         if (ctx == null) return failOut;
 
         try {
@@ -789,11 +880,12 @@ public class ZteH188aDriver implements RouterDriver {
                         }
                         addMacOctets(f, "sub_MACAddress", normMac);
                     } else {
+                        if ("localnet_macfilter_lua.lua".equals(be.endpoint)) viewTag = "localNetStatus";
                         f.put("MACAddress", normMac);
                         addMacOctets(f, "sub_MACAddress", normMac);
                     }
                     refreshWriteToken(ctx);
-                    PostOutcome po = postSignedOrPlain(ctx, be.endpoint, viewTag, f, true);
+                    PostOutcome po = postSignedOrPlain(ctx, be.endpoint, viewTag, true, f, true);
                     if (po.ok) deleted++;
                     else lastErr = be.endpoint + ": " + po.err;
                 }
@@ -801,20 +893,18 @@ public class ZteH188aDriver implements RouterDriver {
                 return RouterModels.RouterResult.fail("Unblock failed: " + lastErr);
             }
 
-            // BLOCK: Track detailed errors across all supported ZTE firmware MAC filter engines
             List<String> errors = new ArrayList<>();
 
             // Engine 1: Firewall MAC filter v3 (blocks both Wi-Fi & LAN internet traffic)
-            preloadViews(ctx, "filterCriteria");
+            openView(ctx, "filterCriteria", true);
             try {
-                LanHttpClient.Response rg = fetchMenuData(ctx, "firewall_filterglobal_lua.lua");
-                LanHttpClient.Response rf = fetchMenuData(ctx, "firewall_macfilterv3_lua.lua");
-                if (rg.code == 200 && xmlError(rg.body).isEmpty() && rf.code == 200 && xmlError(rf.body).isEmpty()) {
+                LanHttpClient.Response rg = fetchMenuData(ctx, "firewall_filterglobal_lua.lua", true);
+                LanHttpClient.Response rf = fetchMenuData(ctx, "firewall_macfilterv3_lua.lua", true);
+                if (isValidLuaXml(rg) && isValidLuaXml(rf)) {
                     List<Map<String, String>> gRows = parseInstances(rg.body);
                     Map<String, String> gCfg = gRows.isEmpty() ? new HashMap<>() : gRows.get(0);
-                    String target = getIgnoreCase(gCfg, "MacFilterTarget");
-                    if ("Permit".equalsIgnoreCase(target)) {
-                        return RouterModels.RouterResult.fail("Router MAC filter is in White List (Permit) mode. Blocking automatically is disabled to avoid disconnecting everyone.");
+                    if ("Permit".equalsIgnoreCase(getIgnoreCase(gCfg, "MacFilterTarget"))) {
+                        return RouterModels.RouterResult.fail("Router MAC filter is in White List (Permit) mode. Blocking automatically is disabled for safety.");
                     }
                     if (!"1".equals(getIgnoreCase(gCfg, "MacFilterEnable"))) {
                         Map<String, String> gf = new LinkedHashMap<>();
@@ -828,7 +918,7 @@ public class ZteH188aDriver implements RouterDriver {
                             if (!uv.isEmpty()) gf.put(uk, uv);
                         }
                         refreshWriteToken(ctx);
-                        postSignedOrPlain(ctx, "firewall_filterglobal_lua.lua", "filterCriteria", gf, true);
+                        postSignedOrPlain(ctx, "firewall_filterglobal_lua.lua", "filterCriteria", true, gf, true);
                     }
                     Map<String, String> ff = new LinkedHashMap<>();
                     ff.put("IF_ACTION", "Apply");
@@ -841,31 +931,26 @@ public class ZteH188aDriver implements RouterDriver {
                     addMacOctets(ff, "sub_SrcMacAddr", normMac);
                     addMacOctets(ff, "sub_DstMacAddr", "00:00:00:00:00:00");
                     refreshWriteToken(ctx);
-                    PostOutcome po = postSignedOrPlain(ctx, "firewall_macfilterv3_lua.lua", "filterCriteria", ff, true);
-                    if (po.ok) {
-                        return RouterModels.RouterResult.ok("Device blocked via Firewall MAC Filter.");
-                    }
+                    PostOutcome po = postSignedOrPlain(ctx, "firewall_macfilterv3_lua.lua", "filterCriteria", true, ff, true);
+                    if (po.ok) return RouterModels.RouterResult.ok("Device blocked via Firewall MAC Filter.");
                     errors.add("fw_v3=" + po.err);
                 } else {
-                    errors.add("fw_v3=" + (isSessionTimeout(rg.body) || isSessionTimeout(rf.body) ? "SessionTimeout" : "unreadable"));
+                    errors.add("fw_v3=" + xmlError(rg.body + rf.body));
                 }
-            } catch (Exception e) {
-                errors.add("fw_v3=" + e.getClass().getSimpleName());
-            }
+            } catch (Exception e) { errors.add("fw_v3=" + e.getClass().getSimpleName()); }
 
             // Engine 2: WLAN ACL rule (blocks Wi-Fi association)
-            preloadViews(ctx, "wlanAdvanced");
+            openView(ctx, "wlanAdvanced", true);
             try {
-                LanHttpClient.Response rp = fetchMenuData(ctx, "wlan_macfilteraclpolicy_lua.lua");
-                LanHttpClient.Response rr = fetchMenuData(ctx, "wlan_macfilterrule_lua.lua");
-                if (rp.code == 200 && xmlError(rp.body).isEmpty() && rr.code == 200 && xmlError(rr.body).isEmpty()) {
+                LanHttpClient.Response rp = fetchMenuData(ctx, "wlan_macfilteraclpolicy_lua.lua", true);
+                LanHttpClient.Response rr = fetchMenuData(ctx, "wlan_macfilterrule_lua.lua", true);
+                if (isValidLuaXml(rp) && isValidLuaXml(rr)) {
                     List<Map<String, String>> policies = parseInstances(rp.body);
                     Map<String, String> picked = null;
                     int pickedIdx = 0;
                     for (int i = 0; i < policies.size(); i++) {
-                        Map<String, String> p = policies.get(i);
-                        if (!getIgnoreCase(p, "ACLPolicy").isEmpty()) {
-                            picked = p;
+                        if (!getIgnoreCase(policies.get(i), "ACLPolicy").isEmpty()) {
+                            picked = policies.get(i);
                             pickedIdx = i;
                             break;
                         }
@@ -883,7 +968,7 @@ public class ZteH188aDriver implements RouterDriver {
                             pf.put("Btn_cancel_MACFilterACLPolicy_" + pickedIdx, "");
                             pf.put("Btn_apply_MACFilterACLPolicy_" + pickedIdx, "");
                             refreshWriteToken(ctx);
-                            postSignedOrPlain(ctx, "wlan_macfilteraclpolicy_lua.lua", "wlanAdvanced", pf, true);
+                            postSignedOrPlain(ctx, "wlan_macfilteraclpolicy_lua.lua", "wlanAdvanced", true, pf, true);
                         }
                         String iface = getIgnoreCase(picked, "_InstID");
                         if (iface.isEmpty()) iface = "DEV.WIFI.AP1";
@@ -895,22 +980,23 @@ public class ZteH188aDriver implements RouterDriver {
                         rf.put("MACAddress", normMac);
                         addMacOctets(rf, "sub_MACAddress", normMac);
                         refreshWriteToken(ctx);
-                        PostOutcome po = postSignedOrPlain(ctx, "wlan_macfilterrule_lua.lua", "wlanAdvanced", rf, true);
-                        if (po.ok) {
-                            return RouterModels.RouterResult.ok("Device blocked via Wi-Fi ACL Filter.");
-                        }
+                        PostOutcome po = postSignedOrPlain(ctx, "wlan_macfilterrule_lua.lua", "wlanAdvanced", true, rf, true);
+                        if (po.ok) return RouterModels.RouterResult.ok("Device blocked via Wi-Fi ACL Filter.");
                         errors.add("wlan_acl=" + po.err);
                     }
                 } else {
-                    errors.add("wlan_acl=" + (isSessionTimeout(rp.body) || isSessionTimeout(rr.body) ? "SessionTimeout" : "unreadable"));
+                    errors.add("wlan_acl=" + xmlError(rp.body + rr.body));
                 }
-            } catch (Exception e) {
-                errors.add("wlan_acl=" + e.getClass().getSimpleName());
-            }
+            } catch (Exception e) { errors.add("wlan_acl=" + e.getClass().getSimpleName()); }
 
-            // Engine 3: Legacy wlan_macfilter_lua.lua / firewall_macfilter_lua.lua / accessdev_macfilter_lua.lua
-            String[] legacyTags = {"wlan_macfilter_lua.lua", "firewall_macfilter_lua.lua", "accessdev_macfilter_lua.lua"};
-            for (String tag : legacyTags) {
+            // Engine 3: localnet_macfilter_lua.lua & legacy MAC filter endpoints
+            String[][] legacy = {
+                {"localNetStatus", "localnet_macfilter_lua.lua"},
+                {"wlanMacFilter", "wlan_macfilter_lua.lua"},
+                {"macFilter", "firewall_macfilter_lua.lua"},
+                {"wlanSecurity", "accessdev_macfilter_lua.lua"}
+            };
+            for (String[] pair : legacy) {
                 Map<String, String> lf = new LinkedHashMap<>();
                 lf.put("IF_ACTION", "Apply");
                 lf.put("_InstID", "-1");
@@ -921,12 +1007,12 @@ public class ZteH188aDriver implements RouterDriver {
                 lf.put("Name", safeName);
                 addMacOctets(lf, "sub_MACAddress", normMac);
                 refreshWriteToken(ctx);
-                PostOutcome po = postSignedOrPlain(ctx, tag, "wlanMacFilter", lf, true);
+                PostOutcome po = postSignedOrPlain(ctx, pair[1], pair[0], true, lf, true);
                 if (po.ok) return RouterModels.RouterResult.ok("Device blocked via router MAC Filter.");
-                errors.add(tag.replace("_lua.lua", "") + "=" + po.err);
+                errors.add(pair[1].replace("_lua.lua", "") + "=" + po.err);
             }
 
-            return RouterModels.RouterResult.fail("ZTE MAC filter rejected [" + String.join(", ", errors) + "]. Run Router Diagnostics in Router tab.");
+            return RouterModels.RouterResult.fail("ZTE MAC filter rejected [" + String.join(", ", errors) + "]. Run Router Diagnostics.");
         } finally {
             safeLogout(ctx);
         }
@@ -941,14 +1027,19 @@ public class ZteH188aDriver implements RouterDriver {
     public RouterModels.RouterResult reboot(RouterModels.RouterCredentials creds) {
         RouterModels.RouterResult res = new RouterModels.RouterResult();
         res.driverId = getId();
-        SessionCtx ctx = openAndLogin(creds, res);
+        SessionCtx ctx = openAndLogin(creds, res, false);
         if (ctx == null) return res;
         try {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("IF_ACTION", "Restart");
             f.put("Btn_restart", "");
             refreshWriteToken(ctx);
-            PostOutcome po = postSignedOrPlain(ctx, "devmgr_restartmgr_lua.lua", "rebootAndReset", f, true);
+            PostOutcome po = postSignedOrPlain(ctx, "devmgr_restartmgr_lua.lua", "rebootAndReset", true, f, true);
+            if (!po.ok) {
+                Map<String, String> f2 = new LinkedHashMap<>();
+                f2.put("IF_ACTION", "devrestart");
+                po = postSignedOrPlain(ctx, "devmgr_restartmgr_lua.lua", "rebootAndReset", false, f2, true);
+            }
             if (po.ok) return RouterModels.RouterResult.ok("Reboot command sent to ZTE router.");
             return RouterModels.RouterResult.fail("Reboot rejected: " + po.err);
         } finally {
@@ -956,14 +1047,14 @@ public class ZteH188aDriver implements RouterDriver {
         }
     }
 
-    /** Redacted diagnostics: NEVER outputs passwords, cookies values, session tokens, or keys. */
+    /** Redacted diagnostics: runs full probe EVEN if verifyLuaSession failed! NEVER prints secrets. */
     @Override
     public RouterModels.RouterResult diagnose(RouterModels.RouterCredentials creds) {
         RouterModels.RouterResult res = new RouterModels.RouterResult();
         res.driverId = getId();
         StringBuilder sb = new StringBuilder();
-        sb.append("=== ZTE Diagnostics (Redacted) ===\n");
-        SessionCtx ctx = openAndLogin(creds, res);
+        sb.append("=== ZTE Diagnostics v2.0.1 (Redacted) ===\n");
+        SessionCtx ctx = openAndLogin(creds, res, true);
         if (ctx == null) {
             sb.append("LOGIN FAILED: ").append(res.message).append("\n");
             res.ok = false;
@@ -971,58 +1062,70 @@ public class ZteH188aDriver implements RouterDriver {
             return res;
         }
         try {
-            sb.append("Base: ").append(ctx.baseUrl).append("\n");
-            sb.append("Model: ").append(ctx.model).append("\n");
-            sb.append("login_need_refresh=").append(ctx.loginNeedRefresh)
-              .append(" postTok=").append(ctx.postHadSessToken)
-              .append(" tmpTokLen=").append(ctx.tmpToken.length())
-              .append(" customRsa=").append(!ctx.customPem.isEmpty()).append("\n");
+            sb.append("Base: ").append(ctx.baseUrl).append(" | Model: ").append(ctx.model).append("\n");
+            sb.append("Verified: ").append(ctx.verified)
+              .append(" | refresh=").append(ctx.loginNeedRefresh)
+              .append(" | errType=").append(ctx.loginErrType.isEmpty() ? "-" : ctx.loginErrType)
+              .append(" | postTok=").append(ctx.postHadSessToken).append("\n");
+            sb.append("j3Keys: ").append(ctx.j3Keys).append("\n");
             sb.append("Cookies: ").append(ctx.http.getCookieNames()).append("\n");
+            sb.append("Home: len=").append(ctx.homeHtml == null ? 0 : ctx.homeHtml.length())
+              .append(" form=").append(ctx.homeHasLoginForm)
+              .append(" preempt=").append(ctx.homeHasPreempt)
+              .append(" tmpTokLen=").append(ctx.tmpToken.length())
+              .append(" rsa=").append(!ctx.customPem.isEmpty()).append("\n");
 
             Set<String> tags = new LinkedHashSet<>();
             Matcher m = TAG_HINT_RE.matcher(ctx.homeHtml == null ? "" : ctx.homeHtml);
-            while (m.find() && tags.size() < 20) tags.add(m.group(1));
+            while (m.find() && tags.size() < 25) tags.add(m.group(1));
             if (!tags.isEmpty()) sb.append("HomeTags: ").append(String.join(", ", tags)).append("\n");
 
             String[][] checks = {
-                {"localNetStatus", "accessdev_ssiddev_lua.lua"},
-                {"localNetStatus", "accessdev_landevs_lua.lua"},
-                {"localNetStatus", "accessdev_landev_lua.lua"},
-                {"localNetStatus", "wlan_client_stat_lua.lua"},
-                {"localNetStatus", "wlan_homepage_lua.lua&InstNum=5"},
-                {"localNetStatus", "status_lan_info_lua.lua"},
-                {"filterCriteria", "firewall_filterglobal_lua.lua"},
-                {"filterCriteria", "firewall_macfilterv3_lua.lua"},
-                {"wlanAdvanced", "wlan_macfilteraclpolicy_lua.lua"},
-                {"wlanAdvanced", "wlan_macfilterrule_lua.lua"},
-                {"wlanMacFilter", "wlan_macfilter_lua.lua"},
-                {"macFilter", "firewall_macfilter_lua.lua"},
-                {"wlanSecurity", "accessdev_macfilter_lua.lua"}
+                {"homePage|0", "wlan_homepage_lua.lua&InstNum=50"},
+                {"", "devmgr_statusmgr_lua.lua"},
+                {"", "accessdev_landev_lua.lua"},
+                {"localNetStatus|1", "accessdev_ssiddev_lua.lua"},
+                {"localNetStatus|1", "accessdev_landevs_lua.lua"},
+                {"localNetStatus|1", "wlan_client_stat_lua.lua"},
+                {"localNetStatus|1", "localnet_macfilter_lua.lua"},
+                {"filterCriteria|1", "firewall_filterglobal_lua.lua"},
+                {"filterCriteria|1", "firewall_macfilterv3_lua.lua"},
+                {"wlanAdvanced|1", "wlan_macfilteraclpolicy_lua.lua"},
+                {"wlanAdvanced|1", "wlan_macfilterrule_lua.lua"},
+                {"wlanMacFilter|1", "wlan_macfilter_lua.lua"}
             };
             String lastView = "";
             for (String[] chk : checks) {
-                if (!chk[0].equals(lastView)) {
-                    preloadViews(ctx, chk[0]);
+                if (!chk[0].isEmpty() && !chk[0].equals(lastView)) {
+                    String[] vp = chk[0].split("\\|");
+                    LanHttpClient.Response vr = openView(ctx, vp[0], "1".equals(vp[1]));
+                    if (vr != null) {
+                        sb.append("[view:").append(vp[0]).append("] HTTP ").append(vr.code)
+                          .append(" len=").append(vr.body == null ? 0 : vr.body.length())
+                          .append(" err=").append(xmlError(vr.body).isEmpty() ? "OK" : xmlError(vr.body))
+                          .append("\n");
+                    }
                     lastView = chk[0];
                 }
                 try {
-                    LanHttpClient.Response r = fetchMenuData(ctx, chk[1]);
+                    LanHttpClient.Response r = fetchMenuData(ctx, chk[1], !chk[1].contains("InstNum="));
                     String b = r.body == null ? "" : r.body;
                     String err = xmlError(b);
                     List<Map<String, String>> inst = parseInstances(b);
                     String keys = inst.isEmpty() ? "" : String.join(",", inst.get(0).keySet());
-                    if (keys.length() > 80) keys = keys.substring(0, 80) + "...";
+                    if (keys.length() > 70) keys = keys.substring(0, 70) + "...";
                     sb.append("[").append(chk[1]).append("] HTTP ").append(r.code)
+                      .append(" len=").append(b.length())
                       .append(" err=").append(err.isEmpty() ? "OK" : err)
                       .append(" count=").append(inst.size());
-                    if (!keys.isEmpty()) sb.append(" fields={").append(keys).append("}");
+                    if (!keys.isEmpty()) sb.append(" {").append(keys).append("}");
                     sb.append("\n");
                 } catch (Exception e) {
                     sb.append("[").append(chk[1]).append("] EXC ").append(e.getClass().getSimpleName()).append("\n");
                 }
             }
-            res.ok = true;
-            res.message = "Diagnostics completed.";
+            res.ok = ctx.verified;
+            res.message = ctx.verified ? "Diagnostics completed (verified)." : "Diagnostics completed (session NOT verified — copy report!).";
             res.modelHint = sb.toString();
             return res;
         } finally {

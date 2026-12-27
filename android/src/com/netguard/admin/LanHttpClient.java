@@ -148,11 +148,17 @@ public class LanHttpClient {
             conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Safari/537.36");
             conn.setRequestProperty("Accept", "*/*");
-            conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+            boolean skipAjax = extraHeaders != null && "".equals(extraHeaders.get("X-Requested-With"));
+            if (!skipAjax) {
+                conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+            }
             String ck = cookieHeader();
             if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
             if (extraHeaders != null) {
                 for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                    if ("X-Requested-With".equalsIgnoreCase(e.getKey()) && (e.getValue() == null || e.getValue().isEmpty())) {
+                        continue;
+                    }
                     conn.setRequestProperty(e.getKey(), e.getValue());
                 }
             }
