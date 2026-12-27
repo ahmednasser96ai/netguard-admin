@@ -889,8 +889,8 @@ public class NetGuardBridge {
             out.put("canInstall", canInstall);
         } catch (Exception e) {
             try {
-                out.put("versionName", "1.1.2");
-                out.put("versionCode", 5);
+                out.put("versionName", "2.0.0");
+                out.put("versionCode", 6);
                 out.put("repo", UPDATE_REPO);
                 out.put("releasesPage", RELEASES_PAGE);
                 out.put("hasToken", false);
@@ -924,7 +924,7 @@ public class NetGuardBridge {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "NetGuard-Admin/1.1.2");
+            conn.setRequestProperty("User-Agent", "NetGuard-Admin/2.0.0");
             if (accept != null && !accept.isEmpty()) conn.setRequestProperty("Accept", accept);
             if (token != null && !token.isEmpty() && "api.github.com".equalsIgnoreCase(u.getHost())) {
                 conn.setRequestProperty("Authorization", "Bearer " + token);
@@ -947,7 +947,7 @@ public class NetGuardBridge {
         executor.execute(() -> {
             JSONObject out = new JSONObject();
             try {
-                String currentVer = new JSONObject(getUpdateInfo()).optString("versionName", "1.1.2");
+                String currentVer = new JSONObject(getUpdateInfo()).optString("versionName", "2.0.0");
                 String token = credStore.loadSecret(UPDATE_TOKEN_KEY);
 
                 HttpURLConnection conn = openUpdateConn(

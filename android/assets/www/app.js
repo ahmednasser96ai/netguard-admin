@@ -4,7 +4,7 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'v1.1.2 • تحكم مباشر بالراوتر', langBtn: 'EN',
+      brand: 'حارس الشبكة', brandSub: 'v2.0.0 • تحكم مباشر بالراوتر', langBtn: 'EN',
       setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
       setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
@@ -66,8 +66,9 @@
       updTitle: 'تحديثات التطبيق', updCur: 'الإصدار المثبّت', updCheck: 'فحص التحديثات',
       updChecking: 'جارٍ الفحص...', updDownload: 'تحميل وتثبيت التحديث', updDownloading: 'جارٍ التحميل...',
       updOpenRel: 'فتح صفحة الإصدارات (GitHub)',
-      updNote: 'أندرويد لا يسمح بتثبيت APK في الخلفية بصمت بدون متجر Google Play أو صلاحية Root — التطبيق يفحص التحديث ويحمّله ويتحقق من SHA-256 ثم يفتح لك شاشة "تحديث" بضغطة واحدة.',
-      updTokLabel: 'GitHub Read-Only Token (اختياري لو المستودع خاص Private)',
+      updBanner: (t) => `يتوفر تحديث جديد (${t})`, updNow: 'تحديث الآن', updLater: 'لاحقاً',
+      updNote: 'التطبيق بيفحص GitHub تلقائياً أول ما تفتحه، ولو فيه تحديث جديد بيظهرلك زرار "تحديث الآن" يحمّله ويتحقق من SHA-256 ويفتح شاشة أندرويد للتثبيت بضغطة واحدة (أندرويد لا يسمح بالتثبيت الصامت بدون Play Store أو Root).',
+      updTokLabel: 'GitHub Read-Only Token (اختياري لو نسخة المستودع خاصة)',
       updTokPh: 'github_pat_... (يُحفظ مشفّراً)', updTokSaved: 'التوكن محفوظ ومشفّر',
       updTokSave: 'حفظ التوكن', updTokClear: 'مسح التوكن',
       quotaPlan: 'خطة الباقة الشهرية', pkgGb: 'حجم الباقة (GB)', usedGb: 'المستهلك (GB)',
@@ -86,7 +87,7 @@
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'v1.1.2 • Direct Router Control', langBtn: 'عربي',
+      brand: 'NetGuard', brandSub: 'v2.0.0 • Direct Router Control', langBtn: 'عربي',
       setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
       setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). Separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
@@ -148,8 +149,9 @@
       updTitle: 'App Updates', updCur: 'Installed Version', updCheck: 'Check for Updates',
       updChecking: 'Checking...', updDownload: 'Download & Install Update', updDownloading: 'Downloading...',
       updOpenRel: 'Open GitHub Releases',
-      updNote: 'Android does not allow silent background APK installs outside Play Store / root. This app checks GitHub, downloads & verifies SHA-256, then opens the one-tap Update prompt.',
-      updTokLabel: 'GitHub Read-Only Token (optional if repo is Private)',
+      updBanner: (t) => `New update available (${t})`, updNow: 'Update Now', updLater: 'Later',
+      updNote: 'The app checks GitHub automatically on unlock. When a new version exists, tap Update Now to download, verify SHA-256, and open Android\'s one-tap installer (silent installs require Play Store or root).',
+      updTokLabel: 'GitHub Read-Only Token (optional for private forks)',
       updTokPh: 'github_pat_... (stored encrypted)', updTokSaved: 'Token saved & encrypted',
       updTokSave: 'Save Token', updTokClear: 'Clear Token',
       quotaPlan: 'Monthly Plan Tracker', pkgGb: 'Plan Size (GB)', usedGb: 'Used (GB)',
@@ -222,8 +224,9 @@
   let scanning = false, scanProgress = 0, scanFound = 0, arpVisible = true;
   let syncingRouter = false, detecting = false, routerStatusMsg = '', routerStatusOk = true;
   let diagnosingRouter = false, routerDiagText = '';
-  let updInfo = { versionName: '1.1.2', versionCode: 5, repo: 'ahmednasser96ai/netguard-admin', releasesPage: 'https://github.com/ahmednasser96ai/netguard-admin/releases', hasToken: false, canInstall: false };
+  let updInfo = { versionName: '2.0.0', versionCode: 6, repo: 'ahmednasser96ai/netguard-admin', releasesPage: 'https://github.com/ahmednasser96ai/netguard-admin/releases', hasToken: false, canInstall: false };
   let updChecking = false, updDownloading = false, updPercent = 0, updResult = null, updMsg = '', updOk = true;
+  let updAutoChecked = false, updBannerDismissed = false;
   let busyMac = '';
   let diag = null, testingSpeed = false, selectedKey = null;
 
@@ -239,10 +242,16 @@
       } catch (e) {}
       try { if (N.getUpdateInfo) updInfo = JSON.parse(N.getUpdateInfo()); } catch (e) {}
     } else {
-      wifi = { connected: true, ssid: 'Ahmed_Nasser', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.3', band: '2.4 GHz', linkSpeedMbps: 130, rssiDbm: -39, locationGranted: true };
+      wifi = { connected: true, ssid: 'Home-WiFi-Demo', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.3', band: '2.4 GHz', linkSpeedMbps: 130, rssiDbm: -39, locationGranted: true };
     }
   }
   refreshWifi();
+
+  function autoCheckUpdateOnce() {
+    if (updAutoChecked || !N || !N.checkForUpdate) return;
+    updAutoChecked = true;
+    try { N.checkForUpdate('__onAutoUpdateCheck'); } catch (e) {}
+  }
 
   function toast(msg) {
     const root = document.getElementById('toast-root');
@@ -295,8 +304,19 @@
     updResult = res;
     updOk = !!res.ok;
     updMsg = res.message || '';
+    if (res && res.ok && res.updateAvailable) updBannerDismissed = false;
     toast(updMsg || (res.ok ? 'Checked' : 'Failed'));
     render();
+  };
+  window.__onAutoUpdateCheck = (res) => {
+    if (res && res.ok && res.updateAvailable && res.downloadUrl) {
+      updResult = res;
+      updOk = true;
+      updMsg = res.message || '';
+      updBannerDismissed = false;
+      toast(T().updBanner(res.latestTag || 'new'));
+      render();
+    }
   };
   window.__onUpdateDownload = (res) => {
     if (!res.done) {
@@ -636,7 +656,7 @@
       <div class="card">
         <div class="row between">
           <h2 class="card-title">${tr.updTitle}</h2>
-          <span class="badge b-info ltr mono">v${esc(updInfo.versionName || '1.1.2')}</span>
+          <span class="badge b-info ltr mono">v${esc(updInfo.versionName || '2.0.0')}</span>
         </div>
         <div class="muted">${tr.updNote}</div>
         ${updMsg ? `<div class="badge ${updOk ? 'b-ok' : 'b-warn'}" style="white-space:normal;">${esc(updMsg)}</div>` : ''}
@@ -732,11 +752,11 @@
         if (!auth.configured) {
           if (pw !== document.getElementById('a-pw2').value) { err.textContent = T().pwMismatch; err.classList.remove('hidden'); return; }
           const r = N ? JSON.parse(N.setupPassword(pw)) : (localStorage.setItem('ng_apk_pw', pw), { ok: true });
-          if (r.ok) { auth.configured = true; unlocked = true; refreshWifi(); render(); }
+          if (r.ok) { auth.configured = true; unlocked = true; refreshWifi(); autoCheckUpdateOnce(); render(); }
           else { err.textContent = r.error || T().wrongPw; err.classList.remove('hidden'); }
         } else {
           const r = N ? JSON.parse(N.verifyPassword(pw)) : { ok: pw === localStorage.getItem('ng_apk_pw') };
-          if (r.ok) { unlocked = true; refreshWifi(); render(); }
+          if (r.ok) { unlocked = true; refreshWifi(); autoCheckUpdateOnce(); render(); }
           else { err.textContent = r.lockSecondsLeft > 0 ? T().lockedOut(r.lockSecondsLeft) : T().wrongPw; err.classList.remove('hidden'); }
         }
       });
@@ -751,6 +771,17 @@
       router: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M15 10v4"/><path d="M17.84 7.17a4 4 0 0 0-5.66 0"/></svg>',
       security: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
     };
+    const showUpdBanner = !updBannerDismissed && updResult && updResult.ok && updResult.updateAvailable && updResult.downloadUrl;
+    const updBannerHtml = showUpdBanner ? `
+      <div class="card" style="border-color:var(--primary);">
+        <div class="row between">
+          <strong style="font-size:13px;">${esc(tr.updBanner(updResult.latestTag || ''))}</strong>
+          <button id="btn-banner-later" class="btn btn-ghost btn-sm">${tr.updLater}</button>
+        </div>
+        ${updDownloading ? `<div class="progress"><span id="upd-prog-bar" style="width:${updPercent}%;"></span></div><div id="upd-prog-txt" class="muted ltr">${updPercent}%</div>` : ''}
+        <button id="btn-banner-update" class="btn btn-primary btn-sm btn-full" ${updDownloading ? 'disabled' : ''}>${updDownloading ? tr.updDownloading : tr.updNow}</button>
+      </div>
+    ` : '';
     const body = tab === 'home' ? renderHome() : tab === 'devices' ? renderDevices() : tab === 'speed' ? renderSpeed() : tab === 'router' ? renderRouter() : renderSecurity();
 
     root.innerHTML = `
@@ -761,7 +792,7 @@
         </div>
         <div class="top-actions"><button id="t-lang" class="btn btn-ghost btn-sm">${tr.langBtn}</button></div>
       </header>
-      <main class="main">${body}</main>
+      <main class="main">${updBannerHtml}${body}</main>
       <nav class="bottom-nav">
         ${Object.keys(tr.nav).map(k => `<button class="bnav-btn ${tab === k ? 'active' : ''}" data-tab="${k}">${icons[k]}<span>${tr.nav[k]}</span></button>`).join('')}
       </nav>
@@ -774,6 +805,13 @@
 
   function bind() {
     const tr = T();
+    const blater = document.getElementById('btn-banner-later');
+    if (blater) blater.addEventListener('click', () => { updBannerDismissed = true; render(); });
+    const bnow = document.getElementById('btn-banner-update');
+    if (bnow && updResult) bnow.addEventListener('click', () => {
+      updDownloading = true; updPercent = 0; render();
+      if (N && N.downloadAndInstallUpdate) N.downloadAndInstallUpdate(updResult.downloadUrl || '', updResult.fileName || 'NetGuard-Admin-update.apk', updResult.sha256 || '', !!updResult.isApiRaw, '__onUpdateDownload');
+    });
     document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; if (tab === 'router' || tab === 'home') refreshWifi(); render(); }));
     document.getElementById('t-lang').addEventListener('click', () => { data.lang = data.lang === 'ar' ? 'en' : 'ar'; syncDir(); save(); render(); });
 
