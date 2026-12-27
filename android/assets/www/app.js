@@ -4,7 +4,7 @@
 
   const I18N = {
     ar: {
-      brand: 'حارس الشبكة', brandSub: 'v1.1.1 • تحكم مباشر بالراوتر', langBtn: 'EN',
+      brand: 'حارس الشبكة', brandSub: 'v1.1.2 • تحكم مباشر بالراوتر', langBtn: 'EN',
       setupTitle: 'إعداد كلمة سر التطبيق', loginTitle: 'فتح تطبيق NetGuard',
       setupSub: 'أنشئ كلمة مرور لفتح التطبيق على هاتفك فقط (مشفّرة بـ PBKDF2-SHA256). دي غير باسورد الراوتر.',
       loginSub: 'التطبيق محمي بكلمة مرورك فقط مع قفل تلقائي بعد 5 محاولات خاطئة.',
@@ -25,6 +25,9 @@
       syncBtn: 'مزامنة من الراوتر', syncing: 'جارٍ المزامنة...',
       scanNow: 'فحص محلي (LAN)', scanning: 'جارٍ الفحص...',
       discovered: 'الأجهزة', noDevices: 'اضغط "مزامنة من الراوتر" لعرض الأجهزة الحقيقية مع الـ MAC وزر الفصل، أو "فحص محلي".',
+      srcRouter: 'المصدر: بيانات الراوتر المباشرة',
+      srcLan: 'المصدر: فحص محلي (LAN) — لم يرجع الراوتر أجهزة بعد',
+      sessionTip: 'تلميح: SessionTimeout يعني أن جلسة الراوتر منتهية أو مفتوحة في متصفح آخر — اقفل صفحة الراوتر أو اضغط "فحص توافق الراوتر" في تبويب الراوتر.',
       block: 'فصل', unblock: 'تشغيل', blocking: '...', yourPhone: 'هاتفك',
       blockedBadge: 'محظور', onlineBadge: 'متصل',
       zTeSpeedNote: 'سوفتوير WE ZTE H188A لا يدعم تحديد السرعة لكل جهاز عبر API؛ الفصل والتشغيل وإعادة التشغيل يعملون مباشرة.',
@@ -48,6 +51,8 @@
       routerPassSaved: 'محفوظة ومشفرة (اتركها فارغة للإبقاء عليها)',
       trustCert: 'الوثوق بشهادة HTTPS المحلية للراوتر (داخل 192.168.x.x فقط)',
       saveAndSync: 'حفظ ومزامنة الأجهزة', rebootRouter: 'إعادة تشغيل الراوتر', clearProfile: 'مسح البيانات المحفوظة',
+      diagRouterBtn: 'فحص توافق الراوتر (Diagnostics)', diagRunning: 'جارٍ الفحص...', diagCopy: 'نسخ التقرير',
+      diagNote: 'التقرير لا يحتوي على كلمة السر أو التوكن — فقط حالة كل صفحة وإصدار الراوتر.',
       confirmReboot: 'إعادة تشغيل الراوتر الآن؟ هيفصل النت دقيقة تقريباً.',
       confirmClear: 'مسح بيانات دخول هذا الراوتر من الهاتف؟',
       browserFallback: 'متصفح صفحة الراوتر الأصلية (بديل شامل)',
@@ -58,6 +63,13 @@
         'MikroTik RouterOS v7: يدعم الأجهزة + الفصل + تحديد السرعة + إعادة التشغيل.',
         'WE Huawei / TP-Link / Tenda: افتح صفحتها من المتصفح المدمج بالأسفل.'
       ],
+      updTitle: 'تحديثات التطبيق', updCur: 'الإصدار المثبّت', updCheck: 'فحص التحديثات',
+      updChecking: 'جارٍ الفحص...', updDownload: 'تحميل وتثبيت التحديث', updDownloading: 'جارٍ التحميل...',
+      updOpenRel: 'فتح صفحة الإصدارات (GitHub)',
+      updNote: 'أندرويد لا يسمح بتثبيت APK في الخلفية بصمت بدون متجر Google Play أو صلاحية Root — التطبيق يفحص التحديث ويحمّله ويتحقق من SHA-256 ثم يفتح لك شاشة "تحديث" بضغطة واحدة.',
+      updTokLabel: 'GitHub Read-Only Token (اختياري لو المستودع خاص Private)',
+      updTokPh: 'github_pat_... (يُحفظ مشفّراً)', updTokSaved: 'التوكن محفوظ ومشفّر',
+      updTokSave: 'حفظ التوكن', updTokClear: 'مسح التوكن',
       quotaPlan: 'خطة الباقة الشهرية', pkgGb: 'حجم الباقة (GB)', usedGb: 'المستهلك (GB)',
       savePlan: 'حفظ الخطة', daysLeft: 'الأيام المتبقية', renewalDay: 'يوم التجديد (1-31)',
       remainingGb: 'المتبقي', dailyAllow: 'المسموح يومياً', daysShort: 'أيام', perDay: 'GB/يوم',
@@ -74,7 +86,7 @@
       speedFail: 'تعذّر القياس المباشر — تأكد من الاتصال بالإنترنت.'
     },
     en: {
-      brand: 'NetGuard', brandSub: 'v1.1.1 • Direct Router Control', langBtn: 'عربي',
+      brand: 'NetGuard', brandSub: 'v1.1.2 • Direct Router Control', langBtn: 'عربي',
       setupTitle: 'Set App Lock Password', loginTitle: 'Unlock NetGuard',
       setupSub: 'Create a password to lock this app on your phone (PBKDF2-SHA256). Separate from your router password.',
       loginSub: 'Protected with your password only and temporary lockout after 5 failed tries.',
@@ -95,6 +107,9 @@
       syncBtn: 'Sync from Router', syncing: 'Syncing...',
       scanNow: 'Local Scan (LAN)', scanning: 'Scanning...',
       discovered: 'Devices', noDevices: 'Tap "Sync from Router" for real hostnames, MACs & Block buttons, or "Local Scan".',
+      srcRouter: 'Source: Direct Router API',
+      srcLan: 'Source: Local LAN Scan — no devices returned by router yet',
+      sessionTip: 'Tip: SessionTimeout means the router session expired or is open in another browser — close any router web tab or run Router Diagnostics.',
       block: 'Block', unblock: 'Unblock', blocking: '...', yourPhone: 'Your Phone',
       blockedBadge: 'Blocked', onlineBadge: 'Online',
       zTeSpeedNote: 'Stock WE ZTE H188A firmware does not expose a per-device bandwidth API; Block/Unblock and Reboot work directly.',
@@ -118,6 +133,8 @@
       routerPassSaved: 'Saved & encrypted (leave blank to keep)',
       trustCert: 'Trust router local HTTPS cert (private 192.168.x.x LAN only)',
       saveAndSync: 'Save & Sync Devices', rebootRouter: 'Reboot Router', clearProfile: 'Clear Saved Profile',
+      diagRouterBtn: 'Run Router Diagnostics', diagRunning: 'Checking...', diagCopy: 'Copy Report',
+      diagNote: 'Redacted report: contains NO password, cookie values, or tokens — only endpoint status and field names.',
       confirmReboot: 'Reboot router now? Internet will drop for ~1–2 minutes.',
       confirmClear: 'Clear saved credentials for this router?',
       browserFallback: 'Universal Router Login Browser (Fallback)',
@@ -128,6 +145,13 @@
         'MikroTik RouterOS v7: Direct sync, Block/Unblock, Speed Limit & Reboot.',
         'WE Huawei / TP-Link / Tenda: Use the embedded browser below.'
       ],
+      updTitle: 'App Updates', updCur: 'Installed Version', updCheck: 'Check for Updates',
+      updChecking: 'Checking...', updDownload: 'Download & Install Update', updDownloading: 'Downloading...',
+      updOpenRel: 'Open GitHub Releases',
+      updNote: 'Android does not allow silent background APK installs outside Play Store / root. This app checks GitHub, downloads & verifies SHA-256, then opens the one-tap Update prompt.',
+      updTokLabel: 'GitHub Read-Only Token (optional if repo is Private)',
+      updTokPh: 'github_pat_... (stored encrypted)', updTokSaved: 'Token saved & encrypted',
+      updTokSave: 'Save Token', updTokClear: 'Clear Token',
       quotaPlan: 'Monthly Plan Tracker', pkgGb: 'Plan Size (GB)', usedGb: 'Used (GB)',
       savePlan: 'Save Plan', daysLeft: 'Days Left', renewalDay: 'Renewal Day (1-31)',
       remainingGb: 'Remaining', dailyAllow: 'Allowed / day', daysShort: 'days', perDay: 'GB/day',
@@ -197,6 +221,9 @@
   let profile = { gatewayKey: '192.168.1.1', driverId: 'zte_h188a', baseUrl: 'https://192.168.1.1', username: 'admin', hasPassword: false, trustLocalCert: true, supportsBlock: true, supportsSpeedLimit: false, supportsReboot: true };
   let scanning = false, scanProgress = 0, scanFound = 0, arpVisible = true;
   let syncingRouter = false, detecting = false, routerStatusMsg = '', routerStatusOk = true;
+  let diagnosingRouter = false, routerDiagText = '';
+  let updInfo = { versionName: '1.1.2', versionCode: 5, repo: 'ahmednasser96ai/netguard-admin', releasesPage: 'https://github.com/ahmednasser96ai/netguard-admin/releases', hasToken: false, canInstall: false };
+  let updChecking = false, updDownloading = false, updPercent = 0, updResult = null, updMsg = '', updOk = true;
   let busyMac = '';
   let diag = null, testingSpeed = false, selectedKey = null;
 
@@ -210,6 +237,7 @@
           profile.baseUrl = 'https://' + gwIp;
         }
       } catch (e) {}
+      try { if (N.getUpdateInfo) updInfo = JSON.parse(N.getUpdateInfo()); } catch (e) {}
     } else {
       wifi = { connected: true, ssid: 'Ahmed_Nasser', gatewayIp: '192.168.1.1', phoneIp: '192.168.1.3', band: '2.4 GHz', linkSpeedMbps: 130, rssiDbm: -39, locationGranted: true };
     }
@@ -222,7 +250,7 @@
     el.className = 'toast';
     el.textContent = msg;
     root.appendChild(el);
-    setTimeout(() => el.remove(), 3400);
+    setTimeout(() => el.remove(), 4200);
   }
 
   window.__onPermissionResult = () => { refreshWifi(); render(); };
@@ -255,9 +283,43 @@
     }
     render();
   };
+  window.__onRouterDiag = (res) => {
+    diagnosingRouter = false;
+    routerStatusOk = !!res.ok;
+    routerDiagText = res.modelHint || res.message || '';
+    toast(res.message || (res.ok ? 'Diagnostics ready' : 'Diagnostics failed'));
+    render();
+  };
+  window.__onUpdateCheck = (res) => {
+    updChecking = false;
+    updResult = res;
+    updOk = !!res.ok;
+    updMsg = res.message || '';
+    toast(updMsg || (res.ok ? 'Checked' : 'Failed'));
+    render();
+  };
+  window.__onUpdateDownload = (res) => {
+    if (!res.done) {
+      updDownloading = true;
+      updPercent = res.percent || 0;
+      const bar = document.getElementById('upd-prog-bar');
+      const txt = document.getElementById('upd-prog-txt');
+      if (bar) bar.style.width = updPercent + '%';
+      if (txt) txt.textContent = updPercent + '%';
+    } else {
+      updDownloading = false;
+      updOk = !!res.ok;
+      updMsg = res.message || '';
+      toast(updMsg || (res.ok ? 'Installer opened' : 'Download failed'));
+      render();
+    }
+  };
   window.__onBlockResult = (res) => {
     busyMac = '';
-    toast(res.message || (res.ok ? 'Done' : 'Failed'));
+    const msg = res.message || (res.ok ? 'Done' : 'Failed');
+    routerStatusOk = !!res.ok;
+    if (!res.ok) routerStatusMsg = msg;
+    toast(msg);
     if (res.ok && N) {
       syncingRouter = true;
       N.routerSyncDevices('__onRouterSync');
@@ -422,11 +484,13 @@
     const linked = profile.hasPassword && profile.driverId !== 'universal_web';
     const routerList = data.routerDevices || [];
     const scanList = data.lastScan || [];
-    const list = routerList.length ? routerList : scanList.map(d => ({
+    const usingRouter = routerList.length > 0;
+    const list = usingRouter ? routerList : scanList.map(d => ({
       name: d.hostname || (d.isGateway ? tr.hints.router : d.isSelf ? tr.hints.this_phone : `${tr.hints[d.hint] || tr.hints.device} (${d.ip.split('.').pop()})`),
       ip: d.ip, mac: d.mac || '', band: d.isGateway ? 'Gateway' : 'LAN',
       blocked: false, active: true, latencyMs: d.latencyMs, source: 'lan_scan', isSelf: !!d.isSelf, isGateway: !!d.isGateway
     }));
+    const hasTimeoutErr = routerStatusMsg && routerStatusMsg.toLowerCase().includes('sessiontimeout');
 
     return `
       <div class="card">
@@ -440,6 +504,8 @@
         ${!linked ? `<div class="subtle muted">${tr.routerPwHint}</div>` : ''}
         ${linked && profile.driverId === 'zte_h188a' ? `<div class="subtle muted">${tr.zTeSpeedNote}</div>` : ''}
         ${routerStatusMsg ? `<div class="badge ${routerStatusOk ? 'b-ok' : 'b-err'}" style="white-space:normal;">${esc(routerStatusMsg)}</div>` : ''}
+        ${hasTimeoutErr ? `<div class="subtle muted">${tr.sessionTip}</div>` : ''}
+        ${list.length ? `<div class="badge ${usingRouter ? 'b-ok' : 'b-warn'}" style="width:fit-content;">${usingRouter ? tr.srcRouter : tr.srcLan}</div>` : ''}
         ${scanning ? `<div class="progress"><span id="scan-prog-bar" style="width:${scanProgress}%;"></span></div><div id="scan-prog-txt" class="muted ltr">${scanProgress}% • ${scanFound}</div>` : ''}
         ${!list.length && !scanning && !syncingRouter ? `<div class="subtle muted">${tr.noDevices}</div>` : ''}
 
@@ -532,7 +598,17 @@
           <button id="btn-save-sync" class="btn btn-primary" style="flex:1;" ${syncingRouter ? 'disabled' : ''}>${syncingRouter ? tr.syncing : tr.saveAndSync}</button>
           ${profile.supportsReboot && profile.hasPassword ? `<button id="btn-reboot-direct" class="btn btn-danger btn-sm">${tr.rebootRouter}</button>` : ''}
         </div>
-        ${profile.hasPassword ? `<button id="btn-clear-prof" class="btn btn-ghost btn-sm">${tr.clearProfile}</button>` : ''}
+        ${profile.hasPassword ? `
+          <div class="row">
+            <button id="btn-diag-router" class="btn btn-ghost btn-sm" style="flex:1;" ${diagnosingRouter ? 'disabled' : ''}>${diagnosingRouter ? tr.diagRunning : tr.diagRouterBtn}</button>
+            <button id="btn-clear-prof" class="btn btn-ghost btn-sm">${tr.clearProfile}</button>
+          </div>
+        ` : ''}
+        ${routerDiagText ? `
+          <div class="muted">${tr.diagNote}</div>
+          <pre class="diag-pre ltr mono">${esc(routerDiagText)}</pre>
+          <button id="btn-copy-diag" class="btn btn-ghost btn-sm">${tr.diagCopy}</button>
+        ` : ''}
       </div>
 
       <div class="card">
@@ -555,7 +631,36 @@
 
   function renderSecurity() {
     const tr = T();
+    const hasNew = updResult && updResult.ok && updResult.updateAvailable && updResult.downloadUrl;
     return `
+      <div class="card">
+        <div class="row between">
+          <h2 class="card-title">${tr.updTitle}</h2>
+          <span class="badge b-info ltr mono">v${esc(updInfo.versionName || '1.1.2')}</span>
+        </div>
+        <div class="muted">${tr.updNote}</div>
+        ${updMsg ? `<div class="badge ${updOk ? 'b-ok' : 'b-warn'}" style="white-space:normal;">${esc(updMsg)}</div>` : ''}
+        ${updDownloading ? `<div class="progress"><span id="upd-prog-bar" style="width:${updPercent}%;"></span></div><div id="upd-prog-txt" class="muted ltr">${updPercent}%</div>` : ''}
+        ${hasNew ? `
+          <button id="btn-upd-install" class="btn btn-primary btn-full" ${updDownloading ? 'disabled' : ''}>${updDownloading ? tr.updDownloading : `${tr.updDownload} (${esc(updResult.latestTag)})`}</button>
+          ${updResult.notes ? `<pre class="diag-pre ltr">${esc(updResult.notes)}</pre>` : ''}
+        ` : ''}
+        <div class="row">
+          <button id="btn-upd-check" class="btn ${hasNew ? 'btn-ghost' : 'btn-primary'}" style="flex:1;" ${updChecking || updDownloading ? 'disabled' : ''}>${updChecking ? tr.updChecking : tr.updCheck}</button>
+          <button id="btn-upd-releases" class="btn btn-ghost btn-sm">${tr.updOpenRel}</button>
+        </div>
+        <details class="details-box" ${updResult && updResult.isPrivate ? 'open' : ''}>
+          <summary>${tr.updTokLabel}${updInfo.hasToken ? ' ✓' : ''}</summary>
+          <div style="display:flex; flex-direction:column; gap:7px; margin-top:6px;">
+            <input id="upd-token-inp" type="password" class="input ltr mono" placeholder="${updInfo.hasToken ? tr.updTokSaved : tr.updTokPh}" />
+            <div class="row">
+              <button id="btn-upd-tok-save" class="btn btn-ghost btn-sm" style="flex:1;">${tr.updTokSave}</button>
+              ${updInfo.hasToken ? `<button id="btn-upd-tok-clear" class="btn btn-danger btn-sm">${tr.updTokClear}</button>` : ''}
+            </div>
+          </div>
+        </details>
+      </div>
+
       <div class="card">
         <h2 class="card-title">${tr.changePw}</h2>
         <form id="pw-form" style="display:flex; flex-direction:column; gap:9px;">
@@ -742,7 +847,11 @@
     const rbd = document.getElementById('btn-reboot-direct');
     if (rbd) rbd.addEventListener('click', () => { if (confirm(tr.confirmReboot) && N) N.routerReboot('__onRebootResult'); });
     const cp = document.getElementById('btn-clear-prof');
-    if (cp) cp.addEventListener('click', () => { if (confirm(tr.confirmClear) && N) { N.clearRouterProfile(); data.routerDevices = []; save(); refreshWifi(); render(); toast(tr.saved); } });
+    if (cp) cp.addEventListener('click', () => { if (confirm(tr.confirmClear) && N) { N.clearRouterProfile(); data.routerDevices = []; routerDiagText = ''; save(); refreshWifi(); render(); toast(tr.saved); } });
+    const dr = document.getElementById('btn-diag-router');
+    if (dr) dr.addEventListener('click', () => { diagnosingRouter = true; routerDiagText = ''; render(); if (N && N.routerDiagnose) N.routerDiagnose('__onRouterDiag'); });
+    const cd = document.getElementById('btn-copy-diag');
+    if (cd) cd.addEventListener('click', () => { if (N) N.copyToClipboard(routerDiagText); toast(tr.copied); });
 
     const od = document.getElementById('btn-open-detected'); if (od) od.addEventListener('click', () => { if (N) N.openRouterAdmin('https://' + wifi.gatewayIp); });
     const oc = document.getElementById('btn-open-custom'); if (oc) oc.addEventListener('click', () => {
@@ -750,6 +859,35 @@
       if (N) N.openRouterAdmin(u.startsWith('http') ? u : 'https://' + u);
     });
     document.querySelectorAll('[data-open-ip]').forEach(b => b.addEventListener('click', () => { if (N) N.openRouterAdmin('http://' + b.dataset.openIp); }));
+
+    const uc = document.getElementById('btn-upd-check');
+    if (uc) uc.addEventListener('click', () => { updChecking = true; updMsg = ''; render(); if (N && N.checkForUpdate) N.checkForUpdate('__onUpdateCheck'); });
+    const ui = document.getElementById('btn-upd-install');
+    if (ui && updResult) ui.addEventListener('click', () => {
+      updDownloading = true; updPercent = 0; render();
+      if (N && N.downloadAndInstallUpdate) N.downloadAndInstallUpdate(updResult.downloadUrl || '', updResult.fileName || 'NetGuard-Admin-update.apk', updResult.sha256 || '', !!updResult.isApiRaw, '__onUpdateDownload');
+    });
+    const ur = document.getElementById('btn-upd-releases');
+    if (ur) ur.addEventListener('click', () => { if (N && N.openExternalUrl) N.openExternalUrl((updResult && (updResult.releasesPage || updResult.releaseUrl)) || updInfo.releasesPage || 'https://github.com/ahmednasser96ai/netguard-admin/releases'); });
+    const uts = document.getElementById('btn-upd-tok-save');
+    if (uts) uts.addEventListener('click', () => {
+      const val = (document.getElementById('upd-token-inp')?.value || '').trim();
+      if (N && N.saveUpdateToken) {
+        const r = JSON.parse(N.saveUpdateToken(val));
+        updInfo.hasToken = !!r.hasToken;
+        updResult = null; updMsg = '';
+        toast(tr.saved); render();
+      }
+    });
+    const utc = document.getElementById('btn-upd-tok-clear');
+    if (utc) utc.addEventListener('click', () => {
+      if (N && N.saveUpdateToken) {
+        const r = JSON.parse(N.saveUpdateToken(''));
+        updInfo.hasToken = !!r.hasToken;
+        updResult = null; updMsg = '';
+        toast(tr.saved); render();
+      }
+    });
 
     const pf = document.getElementById('pw-form');
     if (pf) pf.addEventListener('submit', (e) => {

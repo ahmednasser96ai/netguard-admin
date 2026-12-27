@@ -8,8 +8,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.net.ssl.HostnameVerifier;
@@ -27,6 +30,7 @@ public class LanHttpClient {
     public static class Response {
         public int code;
         public String body = "";
+        public String finalUrl = "";
         public Map<String, List<String>> headers = new HashMap<>();
     }
 
@@ -66,7 +70,20 @@ public class LanHttpClient {
     }
 
     public void putCookie(String name, String value) {
-        cookies.put(name, value);
+        if (name == null || name.isEmpty()) return;
+        if (value == null || value.isEmpty()) cookies.remove(name);
+        else cookies.put(name, value);
+    }
+
+    public List<String> getCookieNames() {
+        List<String> names = new ArrayList<>(cookies.keySet());
+        Collections.sort(names);
+        return names;
+    }
+
+    public boolean hasCookie(String name) {
+        String v = cookies.get(name);
+        return v != null && !v.isEmpty();
     }
 
     private String cookieHeader() {
@@ -89,62 +106,106 @@ public class LanHttpClient {
                 if (eq > 0) {
                     String k = pair.substring(0, eq).trim();
                     String v = pair.substring(eq + 1).trim();
-                    if (!k.isEmpty()) cookies.put(k, v);
+                    if (!k.isEmpty()) {
+                        if (v.isEmpty() || "deleted".equalsIgnoreCase(v)) cookies.remove(k);
+                        else cookies.put(k, v);
+                    }
                 }
             }
         }
     }
 
+    private String getHeaderIgnoreCase(Map<String, List<String>> hdrs, String name) {
+        if (hdrs == null) return "";
+        for (Map.Entry<String, List<String>> e : hdrs.entrySet()) {
+            if (e.getKey() != null && e.getKey().equalsIgnoreCase(name)) {
+                if (e.getValue() != null && !e.getValue().isEmpty()) {
+                    return e.getValue().get(0);
+                }
+            }
+        }
+        return "";
+    }
+
     public Response request(String method, String urlStr, String body, Map<String, String> extraHeaders, int timeoutMs) throws Exception {
-        URL url = new URL(urlStr);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        if (conn instanceof HttpsURLConnection && trustLocalCert && localSslContext != null && isPrivateLanHost(url.getHost())) {
-            HttpsURLConnection hc = (HttpsURLConnection) conn;
-            hc.setSSLSocketFactory(localSslContext.getSocketFactory());
-            HostnameVerifier lanVerifier = (hostname, session) -> isPrivateLanHost(hostname);
-            hc.setHostnameVerifier(lanVerifier);
-        }
+        String curUrl = urlStr;
+        String curMethod = method;
+        String curBody = body;
 
-        conn.setRequestMethod(method);
-        conn.setConnectTimeout(timeoutMs);
-        conn.setReadTimeout(timeoutMs);
-        conn.setInstanceFollowRedirects(false);
-        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 NetGuard/1.1");
-        conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
-        String ck = cookieHeader();
-        if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
-        if (extraHeaders != null) {
-            for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
-                conn.setRequestProperty(e.getKey(), e.getValue());
+        for (int hop = 0; hop < 4; hop++) {
+            URL url = new URL(curUrl);
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            if (conn instanceof HttpsURLConnection && trustLocalCert && localSslContext != null && isPrivateLanHost(url.getHost())) {
+                HttpsURLConnection hc = (HttpsURLConnection) conn;
+                hc.setSSLSocketFactory(localSslContext.getSocketFactory());
+                HostnameVerifier lanVerifier = (hostname, session) -> isPrivateLanHost(hostname);
+                hc.setHostnameVerifier(lanVerifier);
             }
-        }
 
-        if (body != null && ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method))) {
-            conn.setDoOutput(true);
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(bytes);
+            conn.setRequestMethod(curMethod);
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Safari/537.36");
+            conn.setRequestProperty("Accept", "*/*");
+            conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+            String ck = cookieHeader();
+            if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+            if (extraHeaders != null) {
+                for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                    conn.setRequestProperty(e.getKey(), e.getValue());
+                }
             }
-        }
 
-        Response r = new Response();
-        try {
-            r.code = conn.getResponseCode();
-            r.headers = conn.getHeaderFields();
-            storeCookies(r.headers);
-            InputStream is = (r.code >= 400) ? conn.getErrorStream() : conn.getInputStream();
-            if (is != null) {
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
-                is.close();
-                r.body = bos.toString("UTF-8");
+            if (curBody != null && ("POST".equals(curMethod) || "PUT".equals(curMethod) || "PATCH".equals(curMethod))) {
+                conn.setDoOutput(true);
+                byte[] bytes = curBody.getBytes(StandardCharsets.UTF_8);
+                conn.setFixedLengthStreamingMode(bytes.length);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(bytes);
+                }
             }
-        } finally {
-            conn.disconnect();
+
+            Response r = new Response();
+            r.finalUrl = curUrl;
+            try {
+                r.code = conn.getResponseCode();
+                r.headers = conn.getHeaderFields();
+                storeCookies(r.headers);
+
+                // Follow same-host private-LAN redirects while keeping cookies intact.
+                if (r.code == 301 || r.code == 302 || r.code == 303 || r.code == 307 || r.code == 308) {
+                    String loc = getHeaderIgnoreCase(r.headers, "Location");
+                    if (loc != null && !loc.isEmpty()) {
+                        URL next = new URL(url, loc);
+                        String nextHost = next.getHost().toLowerCase(Locale.US);
+                        String origHost = url.getHost().toLowerCase(Locale.US);
+                        if (nextHost.equals(origHost) && isPrivateLanHost(nextHost)) {
+                            curUrl = next.toString();
+                            if (r.code == 301 || r.code == 302 || r.code == 303) {
+                                curMethod = "GET";
+                                curBody = null;
+                            }
+                            continue;
+                        }
+                    }
+                }
+
+                InputStream is = (r.code >= 400) ? conn.getErrorStream() : conn.getInputStream();
+                if (is != null) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                    is.close();
+                    r.body = bos.toString("UTF-8");
+                }
+            } finally {
+                conn.disconnect();
+            }
+            return r;
         }
-        return r;
+        throw new IllegalStateException("Too many redirects on router URL.");
     }
 
     public Response get(String urlStr, Map<String, String> headers, int timeoutMs) throws Exception {

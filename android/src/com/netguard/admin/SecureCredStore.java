@@ -133,4 +133,27 @@ public class SecureCredStore {
         RouterModels.RouterCredentials c = loadProfile(gatewayKey);
         return c.password != null && !c.password.isEmpty();
     }
+
+    public boolean saveSecret(String key, String plain) {
+        try {
+            String prefKey = "sec_" + key.replaceAll("[^a-zA-Z0-9._-]", "_");
+            if (plain == null || plain.trim().isEmpty()) {
+                prefs.edit().remove(prefKey).apply();
+                return true;
+            }
+            prefs.edit().putString(prefKey, encrypt(plain.trim())).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public String loadSecret(String key) {
+        String prefKey = "sec_" + key.replaceAll("[^a-zA-Z0-9._-]", "_");
+        return decrypt(prefs.getString(prefKey, ""));
+    }
+
+    public boolean hasSecret(String key) {
+        return !loadSecret(key).isEmpty();
+    }
 }

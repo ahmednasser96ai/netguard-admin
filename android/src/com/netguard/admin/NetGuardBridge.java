@@ -809,6 +809,402 @@ public class NetGuardBridge {
         });
     }
 
+    @JavascriptInterface
+    public void routerDiagnose(final String callbackName) {
+        executor.execute(() -> {
+            try {
+                RouterModels.RouterCredentials c = credStore.loadProfile(currentGatewayKey(), currentGatewayIp());
+                RouterDriver d = driverManager.get(c.driverId);
+                if (d == null) {
+                    emitJs(callbackName, RouterModels.RouterResult.fail("Select a direct router driver first (ZTE H188A / MikroTik / OpenWrt).").toJson().toString());
+                    return;
+                }
+                RouterModels.RouterResult res = d.diagnose(c);
+                emitJs(callbackName, res.toJson().toString());
+            } catch (Exception e) {
+                emitJs(callbackName, RouterModels.RouterResult.fail("Diagnostics failed: " + e.getMessage()).toJson().toString());
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // In-App Update Checker & Installer (GitHub Releases + SHA-256 check)
+    // ------------------------------------------------------------------
+    private static final String UPDATE_REPO = "ahmednasser96ai/netguard-admin";
+    private static final String UPDATE_TOKEN_KEY = "github_update_pat";
+    private static final String RELEASES_PAGE = "https://github.com/" + UPDATE_REPO + "/releases";
+
+    private static int[] parseSemver(String v) {
+        String clean = (v == null ? "0" : v.trim()).replaceFirst("^[vV]", "");
+        int dash = clean.indexOf('-');
+        if (dash > 0) clean = clean.substring(0, dash);
+        String[] parts = clean.split("\\.");
+        int[] out = new int[]{0, 0, 0};
+        for (int i = 0; i < Math.min(3, parts.length); i++) {
+            try { out[i] = Integer.parseInt(parts[i].replaceAll("[^0-9]", "")); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    private static boolean isNewerVersion(String remote, String current) {
+        int[] r = parseSemver(remote);
+        int[] c = parseSemver(current);
+        for (int i = 0; i < 3; i++) {
+            if (r[i] != c[i]) return r[i] > c[i];
+        }
+        return false;
+    }
+
+    private static boolean isAllowedUpdateHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.US);
+        return "api.github.com".equals(h)
+            || "github.com".equals(h)
+            || "raw.githubusercontent.com".equals(h)
+            || h.endsWith(".githubusercontent.com");
+    }
+
+    private static String readAllUtf8(InputStream is) throws Exception {
+        if (is == null) return "";
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+        is.close();
+        return bos.toString("UTF-8");
+    }
+
+    @JavascriptInterface
+    public String getUpdateInfo() {
+        JSONObject out = new JSONObject();
+        try {
+            android.content.pm.PackageInfo pi = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            out.put("versionName", pi.versionName);
+            out.put("versionCode", vc);
+            out.put("repo", UPDATE_REPO);
+            out.put("releasesPage", RELEASES_PAGE);
+            out.put("hasToken", credStore.hasSecret(UPDATE_TOKEN_KEY));
+            boolean canInstall = Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls();
+            out.put("canInstall", canInstall);
+        } catch (Exception e) {
+            try {
+                out.put("versionName", "1.1.2");
+                out.put("versionCode", 5);
+                out.put("repo", UPDATE_REPO);
+                out.put("releasesPage", RELEASES_PAGE);
+                out.put("hasToken", false);
+                out.put("canInstall", false);
+            } catch (Exception ignored) {}
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String saveUpdateToken(String token) {
+        boolean ok = credStore.saveSecret(UPDATE_TOKEN_KEY, token);
+        try {
+            JSONObject out = new JSONObject();
+            out.put("ok", ok);
+            out.put("hasToken", credStore.hasSecret(UPDATE_TOKEN_KEY));
+            return out.toString();
+        } catch (Exception e) {
+            return "{\"ok\":" + ok + "}";
+        }
+    }
+
+    private HttpURLConnection openUpdateConn(String urlStr, String accept, String token) throws Exception {
+        String cur = urlStr;
+        for (int hop = 0; hop < 5; hop++) {
+            URL u = new URL(cur);
+            if (!"https".equalsIgnoreCase(u.getProtocol()) || !isAllowedUpdateHost(u.getHost())) {
+                throw new SecurityException("Blocked untrusted update host.");
+            }
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", "NetGuard-Admin/1.1.2");
+            if (accept != null && !accept.isEmpty()) conn.setRequestProperty("Accept", accept);
+            if (token != null && !token.isEmpty() && "api.github.com".equalsIgnoreCase(u.getHost())) {
+                conn.setRequestProperty("Authorization", "Bearer " + token);
+            }
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new IllegalStateException("Redirect without Location");
+                cur = new URL(u, loc).toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new IllegalStateException("Too many update redirects");
+    }
+
+    @JavascriptInterface
+    public void checkForUpdate(final String callbackName) {
+        executor.execute(() -> {
+            JSONObject out = new JSONObject();
+            try {
+                String currentVer = new JSONObject(getUpdateInfo()).optString("versionName", "1.1.2");
+                String token = credStore.loadSecret(UPDATE_TOKEN_KEY);
+
+                HttpURLConnection conn = openUpdateConn(
+                    "https://api.github.com/repos/" + UPDATE_REPO + "/releases/latest",
+                    "application/vnd.github+json",
+                    token
+                );
+                int code = conn.getResponseCode();
+                if (code == 401 || code == 403 || code == 404) {
+                    conn.disconnect();
+                    out.put("ok", false);
+                    out.put("isPrivate", true);
+                    out.put("currentVersion", currentVer);
+                    out.put("releasesPage", RELEASES_PAGE);
+                    out.put("message", token.isEmpty()
+                        ? "Repository is private (HTTP " + code + "). Make the GitHub repo public or save a read-only GitHub token below — or tap Open Releases."
+                        : "GitHub rejected the token or release not found (HTTP " + code + ").");
+                    emitJs(callbackName, out.toString());
+                    return;
+                }
+                if (code != 200) {
+                    conn.disconnect();
+                    out.put("ok", false);
+                    out.put("message", "Update check failed (HTTP " + code + ").");
+                    emitJs(callbackName, out.toString());
+                    return;
+                }
+
+                JSONObject rel = new JSONObject(readAllUtf8(conn.getInputStream()));
+                conn.disconnect();
+
+                String tag = rel.optString("tag_name", "").trim();
+                String htmlUrl = rel.optString("html_url", RELEASES_PAGE);
+                String body = rel.optString("body", "");
+                boolean newer = !tag.isEmpty() && isNewerVersion(tag, currentVer);
+
+                String downloadUrl = "";
+                String fileName = "NetGuard-Admin-" + tag + ".apk";
+                boolean isApiRaw = false;
+                String sha256 = "";
+
+                // 1) Prefer attached GitHub release APK asset if present
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.getJSONObject(i);
+                        String nm = a.optString("name", "");
+                        if (nm.toLowerCase(Locale.US).endsWith(".apk")) {
+                            fileName = nm;
+                            if (!token.isEmpty()) {
+                                downloadUrl = a.optString("url", "");
+                                isApiRaw = true;
+                            } else {
+                                downloadUrl = a.optString("browser_download_url", "");
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                // 2) Fallback: APK stored inside repo at releases/<tag>/
+                if (downloadUrl.isEmpty() && !tag.isEmpty()) {
+                    try {
+                        HttpURLConnection lc = openUpdateConn(
+                            "https://api.github.com/repos/" + UPDATE_REPO + "/contents/releases/" + tag,
+                            "application/vnd.github+json",
+                            token
+                        );
+                        if (lc.getResponseCode() == 200) {
+                            JSONArray files = new JSONArray(readAllUtf8(lc.getInputStream()));
+                            String sumsUrl = "";
+                            for (int i = 0; i < files.length(); i++) {
+                                JSONObject f = files.getJSONObject(i);
+                                String nm = f.optString("name", "");
+                                if (nm.toLowerCase(Locale.US).endsWith(".apk")) {
+                                    fileName = nm;
+                                    downloadUrl = f.optString("url", "");
+                                    isApiRaw = true;
+                                } else if ("SHA256SUMS.txt".equalsIgnoreCase(nm)) {
+                                    sumsUrl = f.optString("url", "");
+                                }
+                            }
+                            if (!sumsUrl.isEmpty()) {
+                                HttpURLConnection sc = openUpdateConn(sumsUrl, "application/vnd.github.raw", token);
+                                if (sc.getResponseCode() == 200) {
+                                    String sums = readAllUtf8(sc.getInputStream());
+                                    java.util.regex.Matcher sm = java.util.regex.Pattern.compile("([0-9a-fA-F]{64})\\s+.*\\.apk").matcher(sums);
+                                    if (sm.find()) sha256 = sm.group(1).toLowerCase(Locale.US);
+                                }
+                                sc.disconnect();
+                            }
+                        }
+                        lc.disconnect();
+                    } catch (Exception ignored) {}
+                }
+
+                if (sha256.isEmpty()) {
+                    java.util.regex.Matcher bm = java.util.regex.Pattern.compile("SHA-256[^0-9a-fA-F]{0,12}([0-9a-fA-F]{64})").matcher(body);
+                    if (bm.find()) sha256 = bm.group(1).toLowerCase(Locale.US);
+                }
+
+                out.put("ok", true);
+                out.put("currentVersion", currentVer);
+                out.put("latestTag", tag);
+                out.put("updateAvailable", newer);
+                out.put("fileName", fileName);
+                out.put("downloadUrl", downloadUrl);
+                out.put("isApiRaw", isApiRaw);
+                out.put("sha256", sha256);
+                out.put("releaseUrl", htmlUrl);
+                out.put("notes", body.length() > 350 ? body.substring(0, 350) + "..." : body);
+                out.put("message", newer
+                    ? ("Update available: " + tag + " (installed: v" + currentVer + ")")
+                    : ("You are on the latest version (v" + currentVer + ")."));
+                emitJs(callbackName, out.toString());
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("releasesPage", RELEASES_PAGE);
+                    out.put("message", "Update check failed: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+                } catch (Exception ignored) {}
+                emitJs(callbackName, out.toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void downloadAndInstallUpdate(final String downloadUrl, final String fileName, final String expectedSha256, final boolean isApiRaw, final String callbackName) {
+        executor.execute(() -> {
+            java.io.File outFile = null;
+            try {
+                if (downloadUrl == null || downloadUrl.isEmpty()) {
+                    emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"Missing APK download URL.\"}");
+                    return;
+                }
+                String safeName = (fileName == null ? "NetGuard-Admin-update.apk" : fileName).replaceAll("[^a-zA-Z0-9._-]", "_");
+                if (!safeName.toLowerCase(Locale.US).endsWith(".apk")) safeName += ".apk";
+
+                java.io.File dir = new java.io.File(activity.getCacheDir(), "updates");
+                if (!dir.exists()) dir.mkdirs();
+                // Clean old cached APKs
+                java.io.File[] old = dir.listFiles();
+                if (old != null) for (java.io.File f : old) if (f.getName().endsWith(".apk")) f.delete();
+                outFile = new java.io.File(dir, safeName);
+
+                String token = credStore.loadSecret(UPDATE_TOKEN_KEY);
+                String accept = isApiRaw ? "application/octet-stream" : "*/*";
+                if (isApiRaw && downloadUrl.contains("/contents/")) accept = "application/vnd.github.raw";
+
+                HttpURLConnection conn = openUpdateConn(downloadUrl, accept, token);
+                int code = conn.getResponseCode();
+                if (code != 200) {
+                    conn.disconnect();
+                    emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"Download failed (HTTP " + code + ").\"}");
+                    return;
+                }
+
+                long total = conn.getContentLengthLong();
+                long got = 0;
+                int lastPct = -1;
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                try (InputStream is = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = is.read(buf)) != -1) {
+                        fos.write(buf, 0, n);
+                        md.update(buf, 0, n);
+                        got += n;
+                        if (total > 0) {
+                            int pct = (int) Math.min(100, (got * 100L) / total);
+                            if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                lastPct = pct;
+                                emitJs(callbackName, "{\"done\":false,\"percent\":" + pct + "}");
+                            }
+                        }
+                    }
+                } finally {
+                    conn.disconnect();
+                }
+
+                // Basic APK sanity checks (size + ZIP PK header)
+                if (outFile.length() < 15000) {
+                    outFile.delete();
+                    emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"Downloaded file is too small to be a valid APK.\"}");
+                    return;
+                }
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(outFile)) {
+                    if (fis.read() != 0x50 || fis.read() != 0x4B) {
+                        outFile.delete();
+                        emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"Downloaded file is not a valid APK archive.\"}");
+                        return;
+                    }
+                }
+
+                // Verify SHA-256 checksum if provided
+                if (expectedSha256 != null && expectedSha256.trim().matches("^[0-9a-fA-F]{64}$")) {
+                    StringBuilder hx = new StringBuilder();
+                    for (byte b : md.digest()) hx.append(String.format(Locale.US, "%02x", b));
+                    if (!hx.toString().equalsIgnoreCase(expectedSha256.trim())) {
+                        outFile.delete();
+                        emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"SHA-256 integrity check failed! Update aborted.\"}");
+                        return;
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+                    activity.runOnUiThread(() -> {
+                        try {
+                            Intent perm = new Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                android.net.Uri.parse("package:" + activity.getPackageName())
+                            );
+                            activity.startActivity(perm);
+                        } catch (Exception ignored) {}
+                    });
+                    emitJs(callbackName, "{\"done\":true,\"ok\":false,\"needsPermission\":true,\"message\":\"Allow 'Install unknown apps' for NetGuard Admin, then tap Download & Install again.\"}");
+                    return;
+                }
+
+                final String installName = safeName;
+                activity.runOnUiThread(() -> {
+                    try {
+                        android.net.Uri uri = android.net.Uri.parse("content://" + ApkFileProvider.AUTHORITY + "/" + installName);
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(intent);
+                    } catch (Exception e) {
+                        emitJs(callbackName, "{\"done\":true,\"ok\":false,\"message\":\"Could not launch installer: " + e.getMessage() + "\"}");
+                    }
+                });
+                emitJs(callbackName, "{\"done\":true,\"ok\":true,\"message\":\"Installer opened. Tap Update to finish.\"}");
+            } catch (Exception e) {
+                if (outFile != null && outFile.exists()) outFile.delete();
+                JSONObject err = new JSONObject();
+                try {
+                    err.put("done", true);
+                    err.put("ok", false);
+                    err.put("message", "Download error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+                } catch (Exception ignored) {}
+                emitJs(callbackName, err.toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void openExternalUrl(String url) {
+        if (url == null || !url.startsWith("https://github.com/")) return;
+        final String target = url;
+        activity.runOnUiThread(() -> {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target)));
+            } catch (Exception ignored) {}
+        });
+    }
+
     // ------------------------------------------------------------------
     // Open Built-in Universal Router Admin Browser
     // ------------------------------------------------------------------

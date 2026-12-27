@@ -12,4 +12,8 @@ public interface RouterDriver {
     RouterModels.RouterResult setBlocked(RouterModels.RouterCredentials creds, String mac, String ip, String name, boolean blocked);
     RouterModels.RouterResult setSpeedLimit(RouterModels.RouterCredentials creds, String mac, String ip, double downMbps, double upMbps);
     RouterModels.RouterResult reboot(RouterModels.RouterCredentials creds);
+
+    default RouterModels.RouterResult diagnose(RouterModels.RouterCredentials creds) {
+        return RouterModels.RouterResult.fail("Diagnostics not implemented for " + getDisplayName());
+    }
 }
