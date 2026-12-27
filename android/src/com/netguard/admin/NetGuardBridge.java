@@ -942,6 +942,8 @@ public class NetGuardBridge {
         throw new IllegalStateException("Too many update redirects");
     }
 
+    private static final String LATEST_MANIFEST_URL = "https://raw.githubusercontent.com/" + UPDATE_REPO + "/main/releases/latest.json";
+
     @JavascriptInterface
     public void checkForUpdate(final String callbackName) {
         executor.execute(() -> {
@@ -950,6 +952,45 @@ public class NetGuardBridge {
                 String currentVer = new JSONObject(getUpdateInfo()).optString("versionName", "2.0.0");
                 String token = credStore.loadSecret(UPDATE_TOKEN_KEY);
 
+                // 1) Primary: raw.githubusercontent.com manifest (no 60/hr IP API rate limit, works well on ISP CGNAT)
+                try {
+                    HttpURLConnection mc = openUpdateConn(
+                        LATEST_MANIFEST_URL + "?t=" + System.currentTimeMillis(),
+                        "application/json",
+                        null
+                    );
+                    mc.setRequestProperty("Cache-Control", "no-cache");
+                    int mcode = mc.getResponseCode();
+                    if (mcode == 200) {
+                        JSONObject man = new JSONObject(readAllUtf8(mc.getInputStream()));
+                        mc.disconnect();
+                        String tag = man.optString("tag", man.optString("version", "")).trim();
+                        String dlUrl = man.optString("apkUrl", "").trim();
+                        if (!tag.isEmpty() && !dlUrl.isEmpty()) {
+                            boolean newer = isNewerVersion(tag, currentVer);
+                            out.put("ok", true);
+                            out.put("currentVersion", currentVer);
+                            out.put("latestTag", tag);
+                            out.put("updateAvailable", newer);
+                            out.put("fileName", man.optString("fileName", "NetGuard-Admin-" + tag + ".apk"));
+                            out.put("downloadUrl", dlUrl);
+                            out.put("isApiRaw", false);
+                            out.put("sha256", man.optString("sha256", ""));
+                            out.put("releaseUrl", man.optString("releaseUrl", RELEASES_PAGE));
+                            out.put("releasesPage", RELEASES_PAGE);
+                            out.put("notes", man.optString("notes", ""));
+                            out.put("message", newer
+                                ? ("Update available: " + tag + " (installed: v" + currentVer + ")")
+                                : ("You are on the latest version (v" + currentVer + ")."));
+                            emitJs(callbackName, out.toString());
+                            return;
+                        }
+                    } else {
+                        mc.disconnect();
+                    }
+                } catch (Exception ignored) {}
+
+                // 2) Fallback: GitHub REST API releases/latest
                 HttpURLConnection conn = openUpdateConn(
                     "https://api.github.com/repos/" + UPDATE_REPO + "/releases/latest",
                     "application/vnd.github+json",
@@ -957,14 +998,18 @@ public class NetGuardBridge {
                 );
                 int code = conn.getResponseCode();
                 if (code == 401 || code == 403 || code == 404) {
+                    String rem = conn.getHeaderField("X-RateLimit-Remaining");
                     conn.disconnect();
+                    boolean rateLimited = code == 403 && "0".equals(rem);
                     out.put("ok", false);
-                    out.put("isPrivate", true);
+                    out.put("isPrivate", !rateLimited);
                     out.put("currentVersion", currentVer);
                     out.put("releasesPage", RELEASES_PAGE);
-                    out.put("message", token.isEmpty()
-                        ? "Repository is private (HTTP " + code + "). Make the GitHub repo public or save a read-only GitHub token below — or tap Open Releases."
-                        : "GitHub rejected the token or release not found (HTTP " + code + ").");
+                    out.put("message", rateLimited
+                        ? "GitHub API rate limit reached on this IP. Try again later or tap Open Releases."
+                        : (token.isEmpty()
+                            ? "Repository is private (HTTP " + code + "). Make the GitHub repo public or save a read-only GitHub token below — or tap Open Releases."
+                            : "GitHub rejected the token or release not found (HTTP " + code + ")."));
                     emitJs(callbackName, out.toString());
                     return;
                 }
