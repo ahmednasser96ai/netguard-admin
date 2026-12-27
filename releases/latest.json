@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "versionCode": 6,
   "fileName": "NetGuard-Admin-v2.0.0.apk",
-  "apkUrl": "https://raw.githubusercontent.com/ahmednasser96ai/netguard-admin/main/releases/v2.0.0/NetGuard-Admin-v2.0.0.apk",
+  "apkUrl": "https://raw.githubusercontent.com/ahmednasser96ai/netguard-admin/0c49d59/releases/v2.0.0/NetGuard-Admin-v2.0.0.apk",
   "sha256": "839110f3cd03ab918b07a8fd1b70ef4e21bd5d783cdba837b888c21cf76d77b8",
   "releaseUrl": "https://github.com/ahmednasser96ai/netguard-admin/releases/tag/v2.0.0",
   "notes": "Auto-check updates on launch with top Update Now banner, rate-limit-free raw manifest check, SHA-256 verified APK installer, and ZTE H188A SessionTimeout fix + redacted Router Diagnostics."
